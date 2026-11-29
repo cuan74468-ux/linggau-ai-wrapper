@@ -1,3 +1,10 @@
+# Owner private QA — prompt and skill candidate
+
+Current candidate: f5ccc09543bfe324591ae8e7ed429d2ac7610ec1, v0.3.0. CI 46276522291 test job, immutable CDN and Pages pointer job PASS. Full product quality is independently evaluated and remains a release gate. Owner screenshot already showed prior fde3fdf mount; current candidate needs real Canvas testing. No Preview, Stable or production publication.
+
+Use exact canvas/owner-qa.html in the existing separate private QA Canvas only, not the shared main Canvas. Confirm header f5ccc09. Start with a simple original food/product image, then one lesson module or SEO caption. Inspect source identity, portion/label, visible quality checks, factual claims and selected parameters. Local format checks cannot verify content truth or generative identity. No automatic retry; stop on quota error. Save screenshots or output for evidence. Previous instructions below are history.
+
+---
 # Owner Canvas runtime QA — current visual candidate (29 Nov 2026)
 
 Candidate `fde3fdf77a9ad58751993f79479aa14cd62934f0` (v0.3.0), design alignment only plus previous local HPP module. CI 46275515193: 291 unit PASS / 0 FAIL, Chromium smoke all 42 tools, responsive 320/360/768/1280, immutable CDN and Pages pointer checks PASS. Full product-quality FAIL; NOT commercial-ready. Existing shared Canvas and Stable/Preview pointers remain unchanged. Use canvas/owner-qa.html only for a separate private owner QA Canvas; no credentials, no billing, no publication, no original Canvas edits. It differs from candidate shell by the single PREVIEW_REF pin line.
