@@ -71,3 +71,5 @@ Owner requested alignment with the three GO LIVE products before continuing modu
 
 ## Prompt & skill hardening — candidate only
 Strengthen source fidelity and narrow exceptions, untrusted data boundaries, craft gate across 40 registered tools, chat guidance, local background and hybrid poster prompts (actual 44% typography panel), duplicate calendar topics and distinct ordered MCQ options. No extra AI inference, retries, billing, keys or changes to pixel/segmentation gates. Candidate tests pending CI and real output review. Preview remains fd0b0f3. Design candidate fde3fdf mount observed in owner screenshot; visual acceptance incomplete.
+
+Output UI: display actual local checks on result card, expand warnings by default and disclose scope. No claim of independent factual/visual verification. Results remain user-reviewable; existing reference acceptance gate unchanged.

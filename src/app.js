@@ -254,10 +254,12 @@ export async function mount({root,ai,version,revision="",signal}){
         button("Unduh TXT",()=>{try{downloadText(asset);}catch{feedback.textContent="Unduhan dibatasi browser. Gunakan Pilih semua untuk menyalin teks.";}}));
       target.append(field,actions,feedback);
     }
-    const warnings=asset.quality?.checks.filter(c=>c.state==="warn")||[];
-    if(warnings.length){
-      const notice=el("details",null,"quality-panel result-warning");notice.append(el("summary","Perlu diperiksa ("+warnings.length+")"));
-      for(const c of warnings)notice.append(el("p",c.label,"quality-warn"));
+    const checks=asset.quality?.checks||[],warnings=checks.filter(c=>c.state==="warn");
+    if(checks.length){
+      const notice=el("details",null,"quality-panel result-warning");notice.open=warnings.length>0;notice.append(el("summary",warnings.length?"Perlu diperiksa ("+warnings.length+")":"Pemeriksaan format · "+checks.length+" lulus"));
+      for(const c of checks)notice.append(el("p",(c.state==="pass"?"Lulus: ":"Periksa: ")+c.label,c.state==="pass"?"quality-pass":"quality-warn"));
+      notice.append(el("small",asset.kind==="image"?"Pemeriksaan otomatis terbatas pada dimensi dan rasio. Identitas, detail dan kualitas visual tetap memerlukan penilaian manusia.":"Pemeriksaan otomatis terbatas pada struktur dan aturan yang dapat dihitung. Fakta, akurasi isi dan kelayakan tetap memerlukan peninjauan."));
+      if(warnings.length)notice.append(el("small","Tinjau dan sesuaikan sebelum digunakan. Tidak ada pengulangan AI otomatis."));
       target.append(notice);
     }
     if(asset.kind==="image"){
