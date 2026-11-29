@@ -1,7 +1,9 @@
+import {UMKM_RULES,UMKM_TEXT_RULES} from "../features/umkm-operations.js";
 import {PHOTO_RULES,PHOTO_TEXT_RULES} from "../features/photo-expansion.js";
 import {PROFESSION_RULES,PROFESSION_TEXT_RULES} from "../features/professions.js";
 // Clean-room parameter semantics: every enumerated value has an explicit directive.
 export const RULES = Object.freeze({
+ ...UMKM_RULES,
  ...PROFESSION_RULES,
  ...PHOTO_RULES,
  duration:{"15 detik":"Target a total of 15 seconds.","30 detik":"Target a total of 30 seconds.","60 detik":"Target a total of 60 seconds."},
@@ -120,6 +122,7 @@ export const RULES = Object.freeze({
  }
 });
 export const TEXT_RULES=Object.freeze({
+ ...UMKM_TEXT_RULES,
  ...PROFESSION_TEXT_RULES,
  ...PHOTO_TEXT_RULES,
  sceneBrief:"Use this description only for external mockup context; never alter protected product design or branding.",

@@ -1,7 +1,9 @@
+import {UMKM_METHODS} from "../features/umkm-operations.js";
 import {PHOTO_METHODS} from "../features/photo-expansion.js";
 import {PROFESSION_METHODS} from "../features/professions.js";
 // Explicit task workflow and parameter precedence. Prompt guidance, not independent model verification.
 const METHODS=Object.freeze({
+ ...UMKM_METHODS,
  ...PROFESSION_METHODS,
  ...PHOTO_METHODS,
  "product-photo":"Identify the reference SKU, readable print, contour and visible materials first. Construct the set around the intact SKU; align camera perspective, surface contact and shadow. Use soft highlights on reflective materials, restrained negative space, and preserve small print before aesthetic polish.",

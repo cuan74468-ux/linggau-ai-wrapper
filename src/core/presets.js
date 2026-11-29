@@ -1,8 +1,10 @@
+import {UMKM_PRESETS} from "../features/umkm-operations.js";
 import {PHOTO_PRESETS} from "../features/photo-expansion.js";
 import {PROFESSION_PRESETS} from "../features/professions.js";
 // Presets set existing enumerated controls only. No hidden changes to user text or reference images.
 const p=(label,values)=>Object.freeze({label,values:Object.freeze(values)});
 export const PRESETS=Object.freeze({
+ ...UMKM_PRESETS,
  ...PROFESSION_PRESETS,
  ...PHOTO_PRESETS,
  "product-photo":[p("Katalog bersih",{background:"Putih bersih",lighting:"Softbox natural",style:"Minimalis",angle:"Pertahankan asli",composition:"Produk di tengah",props:"Tanpa tambahan",ratio:"1:1"}),p("Editorial promosi",{background:"Marmer",lighting:"Cahaya jendela",style:"Editorial",angle:"Pertahankan asli",composition:"Ruang kosong untuk teks",props:"Properti sederhana yang relevan",ratio:"4:5"})],

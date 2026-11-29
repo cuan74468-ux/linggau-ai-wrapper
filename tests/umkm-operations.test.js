@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {getFeature} from "../src/core/feature-registry.js";
+import {normalize} from "../src/core/parameters.js";
+import {buildPrompt} from "../src/core/universal-lock.js";
+import {checkText} from "../src/core/output-contracts.js";
+test("SOP operational scope, food safety and verification are explicit",()=>{const f=getFeature("business-sop");const v=normalize(f,{businessContext:"Warung bakso"});const p=buildPrompt(f,v);assert.match(p,/raw and ready-to-eat/);assert.match(p,/VERIFIKASI PEMILIK/);assert.match(p,/PROFESSIONAL SKILL/);assert.throws(()=>normalize(f,{businessContext:""}));});
+test("WA options preserve exact facts and avoid fabricated contact",()=>{const f=getFeature("wa-promo-copy");const p=buildPrompt(f,normalize(f,{product:"Bakso Rp15.000",audience:"Pelanggan sekitar"}));assert.match(p,/Bakso Rp15.000/);assert.match(p,/OPSI 3 — RINGKAS/);assert.match(p,/no invented urgency/i);});
+test("SOP validates real checklist structure without claiming safety",()=>{const body=["TUJUAN & RUANG LINGKUP","Warung","PEMBAGIAN TUGAS","Staf","CHECKLIST BUKA","- [ ] Cuci tangan\n- [ ] Cek alat\n- [ ] Bersihkan meja","PROSEDUR OPERASIONAL","Pisahkan bahan","CHECKLIST TUTUP","- [ ] Cuci alat\n- [ ] Simpan bahan\n- [ ] Tutup gerai","PENANGANAN PENYIMPANGAN","Laporkan","VERIFIKASI PEMILIK","Periksa"].join("\n");assert.ok(checkText("business-sop",{},body).every(x=>x.state==="pass"));assert.ok(checkText("business-sop",{},body.replace("- [ ] Cek alat","- [ ] Cuci tangan")).some(x=>x.state==="warn"));});
+test("WA detects duplicate or missing options",()=>{const body="OPSI 1 — INFORMATIF\nPesan A\nOPSI 2 — PERSUASIF\nPesan B\nOPSI 3 — RINGKAS\nPesan C";assert.ok(checkText("wa-promo-copy",{},body).every(x=>x.state==="pass"));assert.ok(checkText("wa-promo-copy",{},body.replace("Pesan C","Pesan A")).some(x=>x.state==="warn"));});

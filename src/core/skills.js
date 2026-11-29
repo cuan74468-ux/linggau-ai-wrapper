@@ -1,9 +1,11 @@
+import {UMKM_SKILLS} from "../features/umkm-operations.js";
 import {PHOTO_SKILLS} from "../features/photo-expansion.js";
 import {PROFESSION_SKILLS} from "../features/professions.js";
 // Feature-specific professional craft, boundaries and acceptance criteria.
 // These are prompt-level instructions, not a claim of independent visual verification.
 const skill=(role,craft,review,headings=[])=>Object.freeze({role,craft,review:Object.freeze(review),headings:Object.freeze(headings)});
 export const SKILLS=Object.freeze({
+ ...UMKM_SKILLS,
  ...PROFESSION_SKILLS,
  ...PHOTO_SKILLS,
  "product-photo":skill("Commercial product photographer","Build a credible set around the intact SKU. Use physically plausible contact shadows, reflections, material response and camera perspective. Keep logo orientation and legibility. Make the product the hero; do not create a different packaging variant. If the requested viewpoint would reveal unseen geometry, keep the source viewpoint.",["Bentuk, jumlah dan ukuran relatif produk tetap","Label, logo, warna dan motif sama","Bayangan, properti dan latar masuk akal"]),

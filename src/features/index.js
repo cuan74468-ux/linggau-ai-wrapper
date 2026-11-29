@@ -1,3 +1,4 @@
+import {UMKM_FEATURES} from "./umkm-operations.js";
 import {PHOTO_FEATURES} from "./photo-expansion.js";
 import { OPTIONS, select, text, ratio } from "../core/parameters.js";
 import { EXTRA_FEATURES } from "./batch-02.js";
@@ -22,5 +23,6 @@ export const FEATURES = Object.freeze([
 ,
   ...EXTRA_FEATURES,
   ...PROFESSION_FEATURES,
-  ...PHOTO_FEATURES
+  ...PHOTO_FEATURES,
+  ...UMKM_FEATURES
 ]);

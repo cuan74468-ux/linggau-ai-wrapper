@@ -8,7 +8,7 @@ import {supportsPrecision} from "../src/core/local-image.js";
 const methods={"image-to-image":"editImage","text-to-image":"generateImage","text-to-text":"generateText"};
 const features=findFeatures();
 const mockImage={mimeType:"image/png",base64:"AAAA"};
-test("audit registry contains all forty tools, not just visible forms",()=>assert.equal(features.length,40));
+test("audit registry contains all forty-two tools, not just visible forms",()=>assert.equal(features.length,42));
 for(const f of features){
  test("contract audit: "+f.id,async()=>{
   const values=Object.fromEntries(f.fields.filter(x=>x.required).map(x=>[x.id,x.options?x.default:"Contoh data uji"]));

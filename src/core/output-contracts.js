@@ -1,6 +1,8 @@
+import {UMKM_CONTRACTS} from "../features/umkm-operations.js";
 import {PROFESSION_CONTRACTS} from "../features/professions.js";
 // Strict, human-readable text output contract. No extra AI call or automatic repair.
 export const TEXT_CONTRACTS=Object.freeze({
+ ...UMKM_CONTRACTS,
  ...PROFESSION_CONTRACTS,
  "seo-caption":{headings:["JUDUL PRODUK","DESKRIPSI SEO","5 KATA KUNCI SUGESTI","CAPTION","CTA"],instruction:"Use exactly these standalone headings in order: JUDUL PRODUK, DESKRIPSI SEO, 5 KATA KUNCI SUGESTI, CAPTION, CTA. Each section has nonempty content. In the keyword section write exactly five distinct entries, numbered 1. through 5., one per line. Produce one final caption only, not alternatives. CTA must not invent an ordering channel, address or availability."},
  "tiktok-ideas":{headings:["HOOK","VISUAL","ALUR","CTA"],instruction:"Deliver one production-ready TikTok concept, not five alternatives. Use exactly these standalone headings in order: HOOK, VISUAL, ALUR, CTA. Write a specific opening, feasible shot direction, sequential action and one honest CTA."},
@@ -26,6 +28,10 @@ export function checkText(featureId,values,text){
  const check=(label,ok)=>({label,state:ok?"pass":"warn"});
  const checks=contract.headings.map(h=>check("Bagian "+h,parts.filter(p=>p.heading===h&&p.body).length===rows));
  checks.push(check("Urutan bagian lengkap tanpa duplikasi",!preamble&&parts.length===rows*contract.headings.length&&parts.every((p,i)=>p.heading===contract.headings[i%contract.headings.length]&&p.body)));
+ if(featureId==="business-sop"){
+   for(const h of ["CHECKLIST BUKA","CHECKLIST TUTUP"]){const body=parts.find(p=>p.heading===h)?.body||"";const lines=body.split(/\r?\n/).filter(l=>l.trim());const items=lines.map(l=>l.match(/^\s*- \[ \] (\S.*)$/));checks.push(check(h+" minimal tiga tugas berbeda",items.length>=3&&items.every(Boolean)&&new Set(items.filter(Boolean).map(m=>m[1].trim().toLocaleLowerCase("id"))).size===items.length));}
+ }
+ if(featureId==="wa-promo-copy"){const messages=parts.map(p=>p.body.toLocaleLowerCase("id").replace(/\s+/g," ").trim());checks.push(check("Tiga pesan berbeda",messages.length===3&&messages.every(Boolean)&&new Set(messages).size===3));}
  if(featureId==="seo-caption"){
    const body=parts.find(p=>p.heading==="5 KATA KUNCI SUGESTI")?.body||"";
    const lines=body.split("\n").filter(l=>l.trim());const entries=lines.map(l=>l.match(/^\s*(\d+)[.)]\s+(.+?)\s*$/));
