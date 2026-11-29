@@ -1,3 +1,11 @@
+# Owner Canvas runtime QA — current visual candidate (29 Nov 2026)
+
+Candidate `fde3fdf77a9ad58751993f79479aa14cd62934f0` (v0.3.0), design alignment only plus previous local HPP module. CI 46275515193: 291 unit PASS / 0 FAIL, Chromium smoke all 42 tools, responsive 320/360/768/1280, immutable CDN and Pages pointer checks PASS. Full product-quality FAIL; NOT commercial-ready. Existing shared Canvas and Stable/Preview pointers remain unchanged. Use canvas/owner-qa.html only for a separate private owner QA Canvas; no credentials, no billing, no publication, no original Canvas edits. It differs from candidate shell by the single PREVIEW_REF pin line.
+
+First open original Canvas as reference if needed. For new candidate visual QA: paste exact HTML in a separate private Canvas, do not have Gemini rewrite it. Header must show fde3fdf. Verify welcome, Asisten/Alat/Hasil three visible mobile destinations, categories/search, two-column cards, tool input and result tabs, HPP result, photo review, session history, desktop/tablet and mobile. Capture screenshot with visible revision. No AI generation needed for initial visual check; if quota/access denied, stop. Do not promote or sell based on these checks. Previous QA instructions follow as history, not active candidate.
+
+---
+
 # Owner Canvas runtime QA — 27 Nov 2026
 
 Scope: isolated evaluation only. The membership currently links to the original shared Gemini Canvas. Its actual source/revision cannot be read from the GitHub connector. Do not edit, overwrite, share anew, or change its existing URL. Prior local owner export `Linggau-AI-Studio-Canvas-Uji-b81c28a.txt` is pinned to b81c28a, not proof of current original source. Earlier owner screenshots documented in docs/p0-acceptance.md session 17 are a limited isolated Canvas test, not proof of latest runtime.
