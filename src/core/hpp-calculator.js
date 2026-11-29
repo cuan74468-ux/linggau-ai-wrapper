@@ -15,7 +15,9 @@ export function calculateHpp({ingredients,production,planned,yieldQty,packaging,
  const marginNumerator=price*yieldQty-variableNumerator;
  const hpp=variableNumerator/yieldQty,margin=marginNumerator/yieldQty;
  const bep=marginNumerator>0?Number((BigInt(fixed)*BigInt(yieldQty)+BigInt(marginNumerator)-1n)/BigInt(marginNumerator)):null;
- return Object.freeze({batch,loss,lossPct,hpp,margin,marginPct:margin/price*100,bep,bepRevenue:bep===null?null:bep*price,targetRevenue:target*price,targetProfit:target*margin-fixed});
+ const bepRevenue=bep===null?null:bep*price;
+ if(bepRevenue!==null&&!Number.isSafeInteger(bepRevenue))throw Error("HPP_RESULT_RANGE");
+ return Object.freeze({batch,loss,lossPct,hpp,margin,marginPct:margin/price*100,bep,bepRevenue,targetRevenue:target*price,targetProfit:target*margin-fixed});
 }
 const money=v=>v===null?"—":new Intl.NumberFormat("id-ID",{style:"currency",currency:"IDR",maximumFractionDigits:2}).format(v);
 const decimal=v=>new Intl.NumberFormat("id-ID",{maximumFractionDigits:2}).format(v);

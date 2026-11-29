@@ -8,3 +8,5 @@ test("negative and zero contribution never invent BEP",()=>{for(const price of [
 test("zero fixed and target, positive contribution",()=>{const r=calculateHpp({...base,fixed:0,target:0});assert.equal(r.bep,0);assert.equal(r.targetProfit,0);});
 test("invalid inputs fail closed",()=>{for(const fields of [{yieldQty:0},{yieldQty:13},{planned:0},{price:0},{fixed:-1},{ingredients:"1.000"},{production:""},{target:1e7},{packaging:1.5}])assert.throws(()=>calculateHpp({...base,...fields}),/HPP_INVALID_INPUT/);});
 test("numeric strings, Indonesian report and category search",()=>{const r=calculateHpp(Object.fromEntries(Object.entries(base).map(([k,v])=>[k,String(v)])));assert.equal(r.bep,100);assert.equal(hppReport(r).length,9);assert.equal(matchesHpp("hpp"),true);assert.equal(matchesHpp("hpp","Studio Foto & Model AI"),false);});
+
+test("extreme break-even revenue rejects unsafe integer",()=>assert.throws(()=>calculateHpp({ingredients:99999,production:0,planned:100000,yieldQty:100000,packaging:999999999,price:1000000000,fixed:1000000000,target:0}),/HPP_RESULT_RANGE/));

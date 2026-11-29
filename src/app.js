@@ -172,7 +172,7 @@ export async function mount({root,ai,version,revision="",signal}){
         if(r.margin<=0)output.append(el("p","Margin kontribusi nol atau negatif. Perbaiki HPP atau harga jual sebelum menentukan target impas.","quality-warn"));
         output.append(el("small",disclaimer));status.textContent="Perhitungan selesai, tanpa permintaan AI.";
         const text=el("textarea");text.value=rows.map(([k,v])=>k+": "+v).join("\n")+"\n\n"+disclaimer;text.readOnly=true;text.rows=6;text.setAttribute("aria-label","Ringkasan perhitungan HPP");const copyStatus=el("small");copyStatus.setAttribute("role","status");const details=el("details");details.append(el("summary","Salin ringkasan"),text,button("Salin teks",async()=>{try{const mode=await copyResult(text);copyStatus.textContent=mode==="manual"?"Teks dipilih. Gunakan menu Salin.":"Teks disalin.";}catch{copyStatus.textContent="Salin teks secara manual.";}}),copyStatus);output.append(details);
-      }catch{status.textContent="Gunakan angka bulat yang valid. Harga jual dan porsi minimal 1; porsi layak jual tidak boleh melebihi perkiraan porsi.";reset("Periksa angka sebelum menghitung.");}
+      }catch(err){status.textContent=err?.message==="HPP_RESULT_RANGE"?"Target impas melampaui batas hitung aman. Periksa margin, harga dan biaya tetap.":"Gunakan angka bulat yang valid. Harga jual dan porsi minimal 1; porsi layak jual tidak boleh melebihi perkiraan porsi.";reset("Periksa angka sebelum menghitung.");}
     });
     layout.append(form,output);view.replaceChildren(heading,layout);
   }
