@@ -50,8 +50,8 @@ export async function mount({root,ai,version,revision="",signal}){
   const top=el("header",null,"top");
   const brand=el("div",null,"brand");
   const mark=el("img",null,"brandmark");mark.alt="";mark.src=new URL("./assets/linggau-mark.svg",import.meta.url).href;brand.append(mark);
-  const identity=el("div");identity.append(el("strong","Linggau AI Studio"),el("small","Workspace kreatif · v"+version+(revision?" · "+revision.slice(0,7):"")));brand.append(identity);
-  const ready=el("small",client.available().imageToImage?"Siap digunakan":"Sebagian fitur memerlukan koneksi AI","bridge-status");
+  const identity=el("div");identity.append(el("strong","Linggau AI Studio"),el("small","Studio kerja · v"+version+(revision?" · "+revision.slice(0,7):"")));brand.append(identity);
+  const ready=el("small",client.available().imageToImage?"Koneksi AI tersedia":"Sebagian alat perlu koneksi AI","bridge-status");
   const report=el("a","Laporkan masalah","report-link");
   report.href="https://wa.me/6283160697880?text=Mau%20laporkan%20masalah%20bug%20tool%20Linggau%20AI%20Studio";report.target="_blank";report.rel="noopener noreferrer";
   report.title="Jika menemukan fitur bermasalah, laporkan ke admin melalui WhatsApp.";
@@ -66,8 +66,8 @@ export async function mount({root,ai,version,revision="",signal}){
   const global=el("p",null,"status");global.setAttribute("role","status");global.hidden=true;
   const work=el("div",null,"work");work.append(global,view);
   const frame=el("div",null,"frame");sidebar.append(nav);frame.append(sidebar,work);
-  const mobileBar=el("nav",null,"mobile-bar");mobileBar.setAttribute("aria-label","Navigasi alat AI di HP");
-  const mobileRail=el("div",null,"mobile-rail");mobileRail.setAttribute("aria-label","Geser mendatar untuk memilih alat");
+  const mobileBar=el("nav",null,"mobile-bar");mobileBar.setAttribute("aria-label","Navigasi utama di HP");
+  const mobileRail=el("div",null,"mobile-rail");mobileRail.setAttribute("aria-label","Asisten, alat, dan hasil");
   mobileBar.append(mobileRail);
   studio.append(top,frame,mobileBar);root.replaceChildren(css,studio);
   let active=false, disposed=false, viewEpoch=0, current=null, slots=[], result=null, page="home",activeCategory="all";
@@ -89,19 +89,26 @@ export async function mount({root,ai,version,revision="",signal}){
   const sideSearch=el("input");sideSearch.type="search";sideSearch.placeholder="Cari alat AI…";sideSearch.setAttribute("aria-label","Cari alat di sidebar");
   const groups=el("div",null,"nav-groups");
   const opened=new Set([CATEGORIES[0]]);
-  nav.append(home,recent,sideSearch,groups,clear);
+  nav.append(el("small","RUANG KERJA","nav-section-label"),home,recent,sideSearch,el("small","KATEGORI ALAT","nav-section-label"),groups,clear);
   const mobileButtons=new Map();
   const categoryNames=["Foto","Editor","Desain","Bisnis","Edukasi","Media","Kreatif"];
-  function mobileItem(id,label,full,action){const b=button(label,()=>change(action),"mobile-item");b.setAttribute("aria-label",full);b.title=full;mobileButtons.set(id,b);mobileRail.append(b);}
+  function mobileItem(id,label,full,action){
+    const b=button("",()=>change(action),"mobile-item");b.setAttribute("aria-label",full);b.title=full;
+    const glyph=document.createElementNS("http://www.w3.org/2000/svg","svg");glyph.setAttribute("viewBox","0 0 24 24");glyph.setAttribute("fill","none");glyph.setAttribute("stroke","currentColor");glyph.setAttribute("stroke-width","1.7");glyph.setAttribute("stroke-linecap","round");glyph.setAttribute("stroke-linejoin","round");glyph.setAttribute("aria-hidden","true");
+    const shapes={home:"M20 11.5a7.5 7.5 0 0 1-7.5 7.5H5l1.5-3A7.5 7.5 0 1 1 20 11.5Z",search:"M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z",history:"M4 6h16v14H4z M8 3h8 M8 13l3-3 5 5 M15 9h.01"};
+    const path=document.createElementNS("http://www.w3.org/2000/svg","path");path.setAttribute("d",shapes[id]);glyph.append(path);b.append(glyph,el("span",label,"mobile-label"));mobileButtons.set(id,b);mobileRail.append(b);
+  }
   mobileItem("home","Asisten","Asisten AI",chatHome);
-  mobileItem("search","Cari","Cari alat",()=>categoryView("all"));
-  for(const [i,cat] of CATEGORIES.entries())mobileItem(cat,categoryNames[i]||cat,cat,()=>categoryView(cat));
+  mobileItem("search","Alat","Cari alat",()=>categoryView("all"));
   mobileItem("history","Hasil","Aset sesi",history);
   function categoryView(cat){
     page="category";current=null;slots=[];result=null;activeCategory=cat;
-    const h=el("h1",cat==="all"?"Cari alat":cat),search=el("input");search.type="search";search.placeholder="Cari alat…";search.setAttribute("aria-label","Cari alat");
-    const items=el("div",null,"category-tools");view.replaceChildren(h,search,items);
-    const draw=()=>{items.replaceChildren();const matches=findFeatures(search.value,cat);for(const f of matches){const card=button("",()=>change(()=>workspace(f)),"category-tool");card.dataset.tool=f.id;card.append(el("strong",f.title),el("small",f.description));items.append(card);}if(matchesRoi(search.value,cat)){const card=button("",()=>change(roiWorkspace),"category-tool");card.dataset.tool=ROI_TOOL.id;card.append(el("strong",ROI_TOOL.title),el("small",ROI_TOOL.description+" · Lokal"));items.append(card);}if(matchesHpp(search.value,cat)){const card=button("",()=>change(hppWorkspace),"category-tool");card.dataset.tool=HPP_TOOL.id;card.append(el("strong",HPP_TOOL.title),el("small",HPP_TOOL.description+" · Lokal"));items.append(card);}if(!items.children.length)items.append(el("p","Alat tidak ditemukan.","empty"));};
+    const head=el("div",null,"catalog-heading"),h=el("h1",cat==="all"?"Alat kerja":cat),search=el("input");search.type="search";search.placeholder="Cari alat, misalnya foto produk atau HPP…";search.setAttribute("aria-label","Cari alat");
+    head.append(el("small","LINGGAU AI STUDIO","eyebrow"),h,el("p","Pilih alat sesuai pekerjaan Anda. Alat AI mengikuti akses dan kuota akun Google; perhitungan lokal tidak memakai AI."));
+    const filters=el("div",null,"catalog-filters");filters.setAttribute("role","group");filters.setAttribute("aria-label","Kategori alat");
+    for(const [key,label] of [["all","Semua"],...CATEGORIES.map((c,i)=>[c,categoryNames[i]||c])]){const chip=button(label,()=>change(()=>categoryView(key)),"category-filter");chip.dataset.category=key;chip.setAttribute("aria-label",key==="all"?"Semua kategori":key);chip.setAttribute("aria-pressed",String(key===cat));filters.append(chip);}
+    const items=el("div",null,"category-tools"),count=el("p","","catalog-count");count.setAttribute("role","status");view.replaceChildren(head,search,filters,count,items);
+    const draw=()=>{items.replaceChildren();const matches=findFeatures(search.value,cat);for(const f of matches){const card=button("",()=>change(()=>workspace(f)),"category-tool");card.dataset.tool=f.id;card.append(el("strong",f.title),el("small",f.description));items.append(card);}if(matchesRoi(search.value,cat)){const card=button("",()=>change(roiWorkspace),"category-tool");card.dataset.tool=ROI_TOOL.id;card.append(el("strong",ROI_TOOL.title),el("small",ROI_TOOL.description+" · Lokal"));items.append(card);}if(matchesHpp(search.value,cat)){const card=button("",()=>change(hppWorkspace),"category-tool");card.dataset.tool=HPP_TOOL.id;card.append(el("strong",HPP_TOOL.title),el("small",HPP_TOOL.description+" · Lokal"));items.append(card);}count.textContent=items.children.length+" alat ditemukan";if(!items.children.length)items.append(el("p","Alat tidak ditemukan. Coba kata kunci lain.","empty"));};
     search.addEventListener("input",draw);draw();
   }
   sideSearch.addEventListener("input",renderNavigation);
@@ -109,8 +116,8 @@ export async function mount({root,ai,version,revision="",signal}){
     home.setAttribute("aria-current",page==="home"?"page":"false");
     recent.setAttribute("aria-current",page==="history"?"page":"false");
     recent.textContent="Aset sesi ("+store.list().length+")";
-    for(const [id,b] of mobileButtons)b.setAttribute("aria-current",id===(page==="tool"?current?.category:page==="category"?(activeCategory==="all"?"search":activeCategory):page)?"page":"false");
-    mobileButtons.get("history").textContent="Hasil ("+store.list().length+")";
+    for(const [id,b] of mobileButtons)b.setAttribute("aria-current",id===((page==="tool"||page==="category")?"search":page)?"page":"false");
+    mobileButtons.get("history").querySelector(".mobile-label").textContent="Hasil ("+store.list().length+")";
     groups.replaceChildren();
     const matches=findFeatures(sideSearch.value);
     for(const cat of CATEGORIES){
@@ -180,7 +187,7 @@ export async function mount({root,ai,version,revision="",signal}){
     page="home";current=null;slots=[];result=null;
     const panel=el("section",null,"chat-home"), intro=el("div",null,"chat-intro");
     const big=el("img",null,"chat-logo");big.src=mark.src;big.alt="";
-    intro.append(big,el("h1","Apa yang ingin Anda kerjakan?"),el("p","Tanya, belajar, dan berkarya."));
+    intro.append(big,el("small","RUANG KERJA DIGITAL","eyebrow"),el("h1","Apa yang ingin Anda kerjakan?"),el("p","Mulai percakapan atau pilih alat untuk foto, promosi, dan pekerjaan usaha."),button("Jelajahi alat kerja",()=>change(()=>categoryView("all")),"welcome-tools"));
     const bar=el("div",null,"chat-bar");const fresh=button("＋ Chat baru",()=>{if(active)return;const reset=()=>{conversation.clear();chatHome();};if(conversation.list().length)confirmAction("Mulai percakapan baru? Percakapan lama akan dihapus, hasil alat tetap tersimpan.","Mulai chat baru",reset);else reset();},"chat-new");bar.append(el("strong","Asisten AI"),fresh);
     const messages=el("div",null,"chat-messages");messages.setAttribute("role","log");messages.setAttribute("aria-label","Percakapan");messages.setAttribute("aria-live","polite");
     const form=el("form",null,"chat-composer");const field=el("textarea");field.rows=1;field.maxLength=CHAT_MAX_INPUT;field.placeholder="Tulis pesan…";field.setAttribute("aria-label","Pesan untuk asisten AI");
@@ -261,10 +268,10 @@ export async function mount({root,ai,version,revision="",signal}){
   }
   function history(){
     page="history";current=null;slots=[];result=null;view.replaceChildren(el("h1","Aset sesi"),el("p","Pakai kembali foto hasil AI pada alat lain atau unduh. Maksimal 10 aset; hilang saat halaman dimuat ulang. Tidak disimpan ke Gmail atau database."));
-    const erase=button("Bersihkan sesi",()=>clear.click());view.append(erase);
+    const erase=button("Bersihkan sesi",()=>clear.click(),"session-erase");view.append(erase);
     const grid=el("div",null,"grid");view.append(grid);
     for(const a of store.list()){const c=el("article",null,"card");resultCard(a,c);c.append(el("small","Asal aset: "+(a.parents.join(", ")||"input baru")),button("Hapus hasil",()=>change(()=>{store.remove(a.id);history();})));grid.append(c);}
-    if(!store.list().length)grid.append(el("p","Belum ada hasil.","empty"));
+    if(!store.list().length){const empty=el("div",null,"empty history-empty");empty.append(el("h2","Belum ada hasil"),el("p","Hasil dari alat yang Anda gunakan akan tersedia di sesi ini."),button("Pilih alat",()=>change(()=>categoryView("all")),"primary"));grid.append(empty);}
   }
   function workspace(f,initial=null,initialIndex=0){
     page="tool";current=f;slots=f.slots.map(()=>null);result=null;

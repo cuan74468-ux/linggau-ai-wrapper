@@ -47,5 +47,12 @@ try{
   }catch(e){console.warn("PRODUCT_EVIDENCE_FAILED",String(e.message).slice(0,200));}
  }
  if(!result?.ok)throw Error(result?.detail||"Browser smoke timed out");
+ if(!real&&!liveLoader){
+  for(const [width,height] of [[768,1024],[1280,900],[320,640],[360,800]]){
+   await cdp("Emulation.setDeviceMetricsOverride",{width,height,deviceScaleFactor:1,mobile:width<=700});await delay(150);
+   const check=await cdp("Runtime.evaluate",{expression:`(()=>{const rail=document.querySelector("#studio .mobile-rail"),side=document.querySelector("#studio .sidebar"),workspace=document.querySelector("#studio .workspace");return {ok:!!workspace&&document.documentElement.scrollWidth<=innerWidth+1&&(innerWidth<=700?getComputedStyle(side).display==="none"&&rail.scrollWidth<=rail.clientWidth+1:getComputedStyle(side).display!=="none"&&getComputedStyle(rail.parentElement).display==="none"),width:innerWidth,scroll:document.documentElement.scrollWidth};})()`,returnByValue:true});
+   if(!check.result?.value?.ok)throw Error("RESPONSIVE_LAYOUT_FAIL "+JSON.stringify(check.result?.value));console.log("RESPONSIVE_LAYOUT_PASS",JSON.stringify(check.result.value));
+  }
+ }
  console.log((liveLoader?"LIVE_LOADER_PASS: ":dailyProduct?"DAILY_PRODUCT_PASS: ":product?"PRODUCT_BENCHMARK_COMPLETE: ":benchmark?"MATTE_BENCHMARK_PASS: ":real?"REAL_VISION_PASS: ":"BROWSER_SMOKE_PASS: ")+result.detail);
 }finally{ws?.close();browser.kill("SIGKILL");server.close();await delay(200);await rm(dir,{recursive:true,force:true}).catch(()=>{});}

@@ -32,7 +32,9 @@ async function run(){
  await wait(()=>document.querySelector("#studio .mobile-rail"),"mobile nav");
  const nav=document.querySelector("#studio .mobile-rail");
  await wait(()=>nav.clientWidth>0&&getComputedStyle(nav).overflowX==="auto","mobile stylesheet ready: "+window.innerWidth);
- assert(nav.scrollWidth>nav.clientWidth,"scrollable rail: "+nav.scrollWidth+"/"+nav.clientWidth+" viewport "+window.innerWidth);
+ assert(nav.scrollWidth<=nav.clientWidth+1&&nav.querySelectorAll(".mobile-item").length===3,"three persistent mobile destinations fit without scrolling");
+ assert([...nav.querySelectorAll(".mobile-item")].every(b=>b.getBoundingClientRect().height>=44),"mobile targets at least 44px");
+ assert(getComputedStyle(document.querySelector("#studio")).getPropertyValue("--accent").trim()==="#a44913","shared warm accent token");
  // Chat welcome is only an empty-state; the pending message appears immediately.
  const intro=document.querySelector(".chat-intro"),composer=document.querySelector(".chat-composer"),field=composer.querySelector("textarea");
  const messages=document.querySelector(".chat-messages"),send=composer.querySelector('button[type="submit"]');
@@ -62,7 +64,8 @@ async function run(){
  assert(document.querySelector(".chat-status").textContent.includes("Batas pemakaian"),"failure visible");
  btn(document,"＋ Chat baru").click();btn(document.querySelector(".session-confirm"),"Mulai chat baru").click();
  assert(!document.querySelector(".chat-intro").hidden&&document.querySelector(".chat-messages").hidden,"new chat restores welcome");
- const openTool=(category,id)=>{const cat=nav.querySelector('[aria-label="'+category+'"]');assert(cat,"category "+category);cat.click();const tool=document.querySelector('[data-tool="'+id+'"]');assert(tool,"tool "+id);tool.click();};
+ btn(document,"Jelajahi alat kerja").click();assert(document.querySelectorAll(".category-filter").length===8,"all seven categories plus all filter");assert(document.querySelectorAll(".category-tool").length===42,"all tools reachable from welcome");nav.querySelector('[aria-label="Asisten AI"]').click();
+ const openTool=(category,id)=>{nav.querySelector('[aria-label="Cari alat"]').click();const cat=[...document.querySelectorAll(".category-filter")].find(b=>b.dataset.category===category);assert(cat,"category "+category);cat.click();assert(document.querySelector(".category-filter[aria-pressed=true]").dataset.category===category,"active filter");const tool=document.querySelector('[data-tool="'+id+'"]');assert(tool,"tool "+id);tool.click();};
  openTool("Editor & Manipulasi Visual","background");
  const input=document.querySelector("#photo-0");
  const bigTransfer=new DataTransfer();bigTransfer.items.add(new File([bigBlob],"large-camera.png",{type:"image/png"}));input.files=bigTransfer.files;input.dispatchEvent(new Event("change",{bubbles:true}));
@@ -81,7 +84,7 @@ async function run(){
  assert(document.querySelector("#precision-mode").closest(".mode-area")&&!document.querySelector("#precision-mode").closest("details"),"mode selector visible outside advanced settings");
  const mode=document.querySelector("#precision-mode");mode.value="ai";mode.dispatchEvent(new Event("change"));assert(document.querySelector(".mode-area").textContent.includes("Foto dikirim ke Gemini"),"explicit generative disclosure");mode.value="strict";mode.dispatchEvent(new Event("change"));assert(document.querySelector(".precision-panel").textContent.includes("Beta:"),"honest segmentation beta disclosure");
  assert(document.querySelector("#param-notes").parentElement.hidden,"hidden unsupported notes");
- assert(document.querySelectorAll(".mobile-item").length===10,"7 categories plus assistant, search, results");
+ assert(document.querySelectorAll(".mobile-item").length===3&&nav.querySelector('[aria-label="Cari alat"]').getAttribute("aria-current")==="page","tools destination active");
  assert(!document.querySelector(".advanced-settings").open,"advanced settings collapsed");
  // Opaque input and vision fixture: browser dialogs must not be required.
  const opaque=document.createElement("canvas");opaque.width=80;opaque.height=100;const o=opaque.getContext("2d");o.fillStyle="#ccc";o.fillRect(0,0,80,100);o.drawImage(sample,0,0);o.fillStyle="#000";o.fillRect(0,0,4,4);
@@ -169,7 +172,7 @@ async function run(){
   assert(copyCalls.join(" ").includes("BAKSO LEN Rp15.000!")&&copyCalls.join(" ").includes("Pesan sekarang"),"literal headline and CTA drawn");
   assert(calls===1,"one backdrop request only");const picture=await img(out);assert(picture.naturalWidth===1280&&picture.naturalHeight===1600,"PNG decodes");
  }finally{CanvasRenderingContext2D.prototype.fillText=originalFill;}
- window.__smoke={ok:true,detail:"12MP working-photo resize and alpha preservation, PNG round-trip, local sharpen, 360px workspace, alpha upload, review, product mode and automatic opaque input workflow, asset chaining, inline clear confirmation, literal poster overlay, local advertising and HPP calculators, all 42 mobile workspaces, two-corner region correction, rejection and mocked vision failure feedback passed"};
+ window.__smoke={ok:true,detail:"Linggau design tokens, three fixed mobile destinations, category filters, welcome discovery, 12MP working-photo resize and alpha preservation, PNG round-trip, local sharpen, 360px workspace, alpha upload, review, product mode and automatic opaque input workflow, asset chaining, inline clear confirmation, literal poster overlay, local advertising and HPP calculators, all 42 mobile workspaces, two-corner region correction, rejection and mocked vision failure feedback passed"};
 }
 run().catch(e=>{window.__smoke={ok:false,detail:(e.stack||String(e))+" | status: "+document.querySelector(".input-panel .status")?.textContent+" | output: "+document.querySelector(".output-panel")?.textContent?.slice(0,400)}});
 </script></body></html>
