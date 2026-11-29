@@ -1,0 +1,10 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {calculateHpp,hppReport,matchesHpp} from "../src/core/hpp-calculator.js";
+const base={ingredients:100000,production:20000,planned:12,yieldQty:10,packaging:1000,price:20000,fixed:700000,target:150};
+test("HPP recipe, loss, contribution, monthly BEP and profit",()=>{const r=calculateHpp(base);assert.equal(r.batch,120000);assert.equal(r.loss,2);assert.equal(r.hpp,13000);assert.equal(r.margin,7000);assert.equal(r.marginPct,35);assert.equal(r.bep,100);assert.equal(r.bepRevenue,2000000);assert.equal(r.targetProfit,350000);assert.equal(r.targetRevenue,3000000);});
+test("BEP uses exact unrounded rational contribution",()=>{const r=calculateHpp({ingredients:100,production:0,planned:3,yieldQty:3,packaging:0,price:100,fixed:200,target:3});assert.equal(r.bep,3);assert.equal(r.targetProfit,0);});
+test("negative and zero contribution never invent BEP",()=>{for(const price of [12000,13000])assert.equal(calculateHpp({...base,price}).bep,null);});
+test("zero fixed and target, positive contribution",()=>{const r=calculateHpp({...base,fixed:0,target:0});assert.equal(r.bep,0);assert.equal(r.targetProfit,0);});
+test("invalid inputs fail closed",()=>{for(const fields of [{yieldQty:0},{yieldQty:13},{planned:0},{price:0},{fixed:-1},{ingredients:"1.000"},{production:""},{target:1e7},{packaging:1.5}])assert.throws(()=>calculateHpp({...base,...fields}),/HPP_INVALID_INPUT/);});
+test("numeric strings, Indonesian report and category search",()=>{const r=calculateHpp(Object.fromEntries(Object.entries(base).map(([k,v])=>[k,String(v)])));assert.equal(r.bep,100);assert.equal(hppReport(r).length,9);assert.equal(matchesHpp("hpp"),true);assert.equal(matchesHpp("hpp","Studio Foto & Model AI"),false);});

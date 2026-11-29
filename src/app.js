@@ -12,6 +12,7 @@ import {validatePresets,applyPreset} from "./core/presets.js";
 import {createChatSession,CHAT_MAX_INPUT} from "./core/chat.js";
 import {renderChatBody} from "./core/chat-render.js";
 import {ROI_TOOL,matchesRoi,calculateAds,adsReport} from "./core/roi-calculator.js";
+import {HPP_TOOL,matchesHpp,calculateHpp,hppReport} from "./core/hpp-calculator.js";
 
 function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;}
 function button(text,fn,cls){const n=el("button",text,cls);n.type="button";n.addEventListener("click",fn);return n;}
@@ -100,7 +101,7 @@ export async function mount({root,ai,version,revision="",signal}){
     page="category";current=null;slots=[];result=null;activeCategory=cat;
     const h=el("h1",cat==="all"?"Cari alat":cat),search=el("input");search.type="search";search.placeholder="Cari alat…";search.setAttribute("aria-label","Cari alat");
     const items=el("div",null,"category-tools");view.replaceChildren(h,search,items);
-    const draw=()=>{items.replaceChildren();const matches=findFeatures(search.value,cat);for(const f of matches){const card=button("",()=>change(()=>workspace(f)),"category-tool");card.dataset.tool=f.id;card.append(el("strong",f.title),el("small",f.description));items.append(card);}if(matchesRoi(search.value,cat)){const card=button("",()=>change(roiWorkspace),"category-tool");card.dataset.tool=ROI_TOOL.id;card.append(el("strong",ROI_TOOL.title),el("small",ROI_TOOL.description+" · Lokal"));items.append(card);}if(!items.children.length)items.append(el("p","Alat tidak ditemukan.","empty"));};
+    const draw=()=>{items.replaceChildren();const matches=findFeatures(search.value,cat);for(const f of matches){const card=button("",()=>change(()=>workspace(f)),"category-tool");card.dataset.tool=f.id;card.append(el("strong",f.title),el("small",f.description));items.append(card);}if(matchesRoi(search.value,cat)){const card=button("",()=>change(roiWorkspace),"category-tool");card.dataset.tool=ROI_TOOL.id;card.append(el("strong",ROI_TOOL.title),el("small",ROI_TOOL.description+" · Lokal"));items.append(card);}if(matchesHpp(search.value,cat)){const card=button("",()=>change(hppWorkspace),"category-tool");card.dataset.tool=HPP_TOOL.id;card.append(el("strong",HPP_TOOL.title),el("small",HPP_TOOL.description+" · Lokal"));items.append(card);}if(!items.children.length)items.append(el("p","Alat tidak ditemukan.","empty"));};
     search.addEventListener("input",draw);draw();
   }
   sideSearch.addEventListener("input",renderNavigation);
@@ -113,15 +114,16 @@ export async function mount({root,ai,version,revision="",signal}){
     groups.replaceChildren();
     const matches=findFeatures(sideSearch.value);
     for(const cat of CATEGORIES){
-      const tools=matches.filter(f=>f.category===cat);const roi=matchesRoi(sideSearch.value,cat);if(!tools.length&&!roi)continue;
-      const details=el("details",null,"nav-category");details.open=!!sideSearch.value.trim()||opened.has(cat)||tools.some(f=>f.id===current?.id)||(roi&&current?.id===ROI_TOOL.id);
+      const tools=matches.filter(f=>f.category===cat);const roi=matchesRoi(sideSearch.value,cat),hpp=matchesHpp(sideSearch.value,cat);if(!tools.length&&!roi&&!hpp)continue;
+      const details=el("details",null,"nav-category");details.open=!!sideSearch.value.trim()||opened.has(cat)||tools.some(f=>f.id===current?.id)||(roi&&current?.id===ROI_TOOL.id)||(hpp&&current?.id===HPP_TOOL.id);
       const summary=el("summary",cat);details.append(summary);
       details.addEventListener("toggle",()=>{if(!sideSearch.value.trim()){if(details.open)opened.add(cat);else opened.delete(cat);}});
       for(const f of tools){const item=button(f.title,()=>change(()=>workspace(f)),"nav-tool");item.setAttribute("aria-current",current?.id===f.id?"page":"false");details.append(item);}
       if(roi){const item=button(ROI_TOOL.title,()=>change(roiWorkspace),"nav-tool");item.setAttribute("aria-current",current?.id===ROI_TOOL.id?"page":"false");details.append(item);}
+      if(hpp){const item=button(HPP_TOOL.title,()=>change(hppWorkspace),"nav-tool");item.setAttribute("aria-current",current?.id===HPP_TOOL.id?"page":"false");details.append(item);}
       groups.append(details);
     }
-    if(!matches.length&&!matchesRoi(sideSearch.value))groups.append(el("p","Alat tidak ditemukan.","empty"));
+    if(!matches.length&&!matchesRoi(sideSearch.value)&&!matchesHpp(sideSearch.value))groups.append(el("p","Alat tidak ditemukan.","empty"));
     setNav();
   }
   function roiWorkspace(){
@@ -148,6 +150,29 @@ export async function mount({root,ai,version,revision="",signal}){
         output.append(el("small",disclaimer));status.textContent="Perhitungan selesai, tanpa permintaan AI.";
         const text=el("textarea");text.value=rows.map(([k,v])=>k+": "+v).join("\n")+"\n\n"+disclaimer;text.readOnly=true;text.rows=6;text.setAttribute("aria-label","Ringkasan perhitungan");const copyStatus=el("small");copyStatus.setAttribute("role","status");const details=el("details");details.append(el("summary","Salin ringkasan"),text,button("Salin teks",async()=>{try{const mode=await copyResult(text);copyStatus.textContent=mode==="manual"?"Teks dipilih. Gunakan menu Salin.":"Teks disalin.";}catch{copyStatus.textContent="Salin teks secara manual.";}}),copyStatus);output.append(details);
       }catch{status.textContent="Masukkan angka bulat yang valid. Harga jual minimal Rp1, biaya dan pesanan tidak boleh negatif.";output.replaceChildren(el("h2","2. Hasil perhitungan"),el("p","Periksa angka sebelum menghitung."));}
+    });
+    layout.append(form,output);view.replaceChildren(heading,layout);
+  }
+  function hppWorkspace(){
+    page="tool";current=HPP_TOOL;slots=[];result=null;
+    const heading=el("div",null,"tool-heading");heading.append(button("‹ "+HPP_TOOL.category,()=>change(()=>categoryView(HPP_TOOL.category)),"tool-back"),el("h1",HPP_TOOL.title),el("p","Hitung biaya satu batch resep dan target penjualan bulanan. Tanpa kuota AI."));
+    const layout=el("div",null,"layout"),form=el("form",null,"card input-panel"),output=el("section",null,"card roi-output");output.setAttribute("aria-live","polite");
+    const defs=[["ingredients","Total biaya bahan yang dipakai per batch (Rp)","100000"],["production","Biaya produksi variabel lain per batch (Rp)","20000"],["planned","Perkiraan porsi sebelum susut","12"],["yieldQty","Porsi layak jual setelah susut","10"],["packaging","Kemasan dan biaya variabel per porsi (Rp)","1000"],["price","Harga jual per porsi (Rp)","20000"],["fixed","Biaya tetap per bulan (Rp)","700000"],["target","Target porsi terjual per bulan","150"]];
+    const fields={};form.append(el("h2","1. Masukkan biaya dan hasil resep"),el("small","Gunakan biaya bahan yang benar-benar dipakai, termasuk bagian yang terbuang. Jangan tambahkan biaya susut lagi; susut sudah diperhitungkan melalui jumlah porsi layak jual."));
+    for(const [key,label,hint] of defs){const l=el("label",label);l.htmlFor="hpp-"+key;const input=el("input");input.id=l.htmlFor;input.type="text";input.inputMode="numeric";input.pattern="[0-9]+";input.maxLength=12;input.required=true;input.placeholder="Contoh: "+hint;input.autocomplete="off";fields[key]=input;form.append(l,input);}
+    const submit=el("button","Hitung HPP","primary");submit.type="submit";const status=el("p",null,"status");status.setAttribute("role","status");const actions=el("div",null,"actions");actions.append(submit);form.append(el("small","Isi 0 jika suatu biaya tidak ada. Biaya tetap tidak boleh dihitung ulang sebagai biaya variabel."),actions,status);
+    const disclaimer="Estimasi dengan asumsi seluruh porsi target terjual, HPP dan harga tetap. Belum termasuk pajak atau biaya yang tidak dimasukkan. HPP ditampilkan sampai dua desimal; BEP memakai rasio asli sebelum pembulatan.";
+    const reset=msg=>output.replaceChildren(el("h2","2. Hasil perhitungan"),el("p",msg),el("small",disclaimer));
+    reset("Hasil muncul setelah angka dihitung.");
+    for(const input of Object.values(fields))input.addEventListener("input",()=>{status.textContent="";reset("Angka berubah. Hitung kembali.");});
+    form.addEventListener("submit",e=>{e.preventDefault();if(disposed||active)return;
+      try{
+        const r=calculateHpp(Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]))),rows=hppReport(r);
+        output.replaceChildren(el("h2","2. Hasil perhitungan"));const metric=el("dl",null,"roi-metrics");for(const [label,value] of rows){const row=el("div");row.append(el("dt",label),el("dd",value));metric.append(row);}output.append(metric);
+        if(r.margin<=0)output.append(el("p","Margin kontribusi nol atau negatif. Perbaiki HPP atau harga jual sebelum menentukan target impas.","quality-warn"));
+        output.append(el("small",disclaimer));status.textContent="Perhitungan selesai, tanpa permintaan AI.";
+        const text=el("textarea");text.value=rows.map(([k,v])=>k+": "+v).join("\n")+"\n\n"+disclaimer;text.readOnly=true;text.rows=6;text.setAttribute("aria-label","Ringkasan perhitungan HPP");const copyStatus=el("small");copyStatus.setAttribute("role","status");const details=el("details");details.append(el("summary","Salin ringkasan"),text,button("Salin teks",async()=>{try{const mode=await copyResult(text);copyStatus.textContent=mode==="manual"?"Teks dipilih. Gunakan menu Salin.":"Teks disalin.";}catch{copyStatus.textContent="Salin teks secara manual.";}}),copyStatus);output.append(details);
+      }catch{status.textContent="Gunakan angka bulat yang valid. Harga jual dan porsi minimal 1; porsi layak jual tidak boleh melebihi perkiraan porsi.";reset("Periksa angka sebelum menghitung.");}
     });
     layout.append(form,output);view.replaceChildren(heading,layout);
   }
