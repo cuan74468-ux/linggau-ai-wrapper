@@ -40,6 +40,8 @@ export function checkText(featureId,values,text){
  if(featureId==="content-calendar"){
    const days=parts.filter(p=>p.heading==="HARI");
    checks.push(check("Hari berurutan sesuai periode",days.length===rows&&days.every((p,i)=>p.body===String(i+1))));
+   const topics=parts.filter(p=>p.heading==="TOPIK").map(p=>p.body.toLocaleLowerCase("id").replace(/\s+/g," ").trim());
+   checks.push(check("Topik tidak berulang persis",topics.length===rows&&topics.every(Boolean)&&new Set(topics).size===rows));
  }
  if(featureId==="lesson-module"){
    const body=parts.find(p=>p.heading==="LANGKAH KEGIATAN")?.body||"";
@@ -54,7 +56,10 @@ export function checkText(featureId,values,text){
    checks.push(check("Jumlah dan urutan soal/kunci",ordered(q)&&ordered(a)));
    const weights=a.map(m=>m?.[2].match(/\|\s*Pembahasan:\s*(\S.*?)\s*\|\s*Bobot:\s*(\d+)\s*$/i));
    checks.push(check("Pembahasan dan bobot total 100",ordered(a)&&weights.every(m=>m&&+m[2]>0)&&weights.reduce((sum,m)=>sum+(m?+m[2]:0),0)===100));
-   if(values.questionKind==="Pilihan ganda")checks.push(check("Pilihan A–D dan kunci",ordered(q)&&ordered(a)&&q.every(m=>["A.","B.","C.","D."].every(x=>m[2].includes(x)))&&a.every(m=>/^[A-D](?:[.)\s|])/.test(m[2]))));
+   if(values.questionKind==="Pilihan ganda"){
+     const choicesValid=line=>{const markers=[...line.matchAll(/(?:^|\s)([A-D])\.\s+/g)];if(markers.map(m=>m[1]).join("")!=="ABCD")return false;const choices=markers.map((m,i)=>line.slice(m.index+m[0].length,markers[i+1]?.index??line.length).trim().toLocaleLowerCase("id").replace(/\s+/g," "));return choices.every(Boolean)&&new Set(choices).size===4;};
+     checks.push(check("Empat pilihan berbeda A–D dan kunci",ordered(q)&&ordered(a)&&q.every(m=>choicesValid(m[2]))&&a.every(m=>/^[A-D](?:[.)\s|])/.test(m[2]))));
+   }
  }
  return checks;
 }

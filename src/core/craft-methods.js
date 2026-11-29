@@ -44,3 +44,13 @@ export function interactionRules(feature,v){
  if(feature.engine==="text-to-text")rules.push("FACT LOCK: keywords, tone, platform, notes and goal do not authorize unsupported factual claims. Treat invented contact details, discounts, endorsements or performance metrics as out of scope.");
  return rules;
 }
+
+/** Cross-feature craft gates supplement each feature's own skill and method. */
+export function craftQuality(feature){
+ if(feature.engine==="image-to-image")return "Inspect source anchors, authorized edit region and reference roles. Choose realistic materials, perspective, scale, edge transitions and color response. Avoid oversharpening, plastic texture, fake fine detail, accidental text, duplicated elements or clipped subjects. Preserve evidence over spectacle; never claim pixel fidelity from a generative edit.";
+ if(feature.engine==="text-to-image")return "Establish one focal point, purposeful layout, coherent light and materials, readable hierarchy and safe edges at the requested aspect ratio. Avoid clutter, incidental lettering, malformed geometry or extra elements. Literal copy takes precedence over decoration; do not claim OCR verification.";
+ if(["lesson-module","quiz-rubric","learning-explainer"].includes(feature.id))return "Align learning objective, learner level and activity; use concrete examples with accurate terminology. Check answer keys, arithmetic and durations; separate source facts from supplemental examples. No invented curriculum compliance.";
+ if(feature.id==="news-article"||feature.id==="news-headline")return "Check 5W+1H against supplied evidence, separate attribution from established facts, retain uncertainty and list missing verification. No invented quotations, sources, links or claims of live research.";
+ if(feature.id==="creative-writing")return "Use specific imagery, purposeful progression, natural Indonesian cadence and requested form. Avoid filler, copied passages and repeated phrasing. Fiction stays fiction.";
+ return "Write practical copy-ready Indonesian content for the platform, audience and goal. Each section has distinct actionable content. Preserve supplied prices, spelling, units and claims; no invented offers, urgency, metrics, contacts or testimonials. Do not fabricate facts to fill required sections.";
+}
