@@ -15,6 +15,7 @@ import {ROI_TOOL,matchesRoi,calculateAds,adsReport} from "./core/roi-calculator.
 import {HPP_TOOL,matchesHpp,calculateHpp,hppReport} from "./core/hpp-calculator.js";
 import {ADDRESS_TOOL,matchesAddress,parseAddress,validateAddress,labelHtml,ADDRESS_LIMITS} from "./core/address-label.js";
 import {PROMO_TOOL,matchesPromo,promoPlan,renderPromoPoster,promoCopyValues,promoMessages,PROMO_LIMITS} from "./core/promo-poster.js";
+import {QRIS_TOOL,matchesQris,qrisPlan,renderQrisPoster} from "./core/qris-poster.js";
 
 function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;}
 function button(text,fn,cls){const n=el("button",text,cls);n.type="button";n.addEventListener("click",fn);return n;}
@@ -110,7 +111,7 @@ export async function mount({root,ai,version,revision="",signal}){
     const filters=el("div",null,"catalog-filters");filters.setAttribute("role","group");filters.setAttribute("aria-label","Kategori alat");
     for(const [key,label] of [["all","Semua"],...CATEGORIES.map((c,i)=>[c,categoryNames[i]||c])]){const chip=button(label,()=>change(()=>categoryView(key)),"category-filter");chip.dataset.category=key;chip.setAttribute("aria-label",key==="all"?"Semua kategori":key);chip.setAttribute("aria-pressed",String(key===cat));filters.append(chip);}
     const items=el("div",null,"category-tools"),count=el("p","","catalog-count");count.setAttribute("role","status");view.replaceChildren(head,search,filters,count,items);
-    const draw=()=>{items.replaceChildren();const matches=findFeatures(search.value,cat);for(const f of matches){const card=button("",()=>change(()=>workspace(f)),"category-tool");card.dataset.tool=f.id;card.append(el("strong",f.title),el("small",f.description));items.append(card);}if(matchesRoi(search.value,cat)){const card=button("",()=>change(roiWorkspace),"category-tool");card.dataset.tool=ROI_TOOL.id;card.append(el("strong",ROI_TOOL.title),el("small",ROI_TOOL.description+" · Lokal"));items.append(card);}if(matchesHpp(search.value,cat)){const card=button("",()=>change(hppWorkspace),"category-tool");card.dataset.tool=HPP_TOOL.id;card.append(el("strong",HPP_TOOL.title),el("small",HPP_TOOL.description+" · Lokal"));items.append(card);}if(matchesAddress(search.value,cat)){const card=button("",()=>change(addressWorkspace),"category-tool");card.dataset.tool=ADDRESS_TOOL.id;card.append(el("strong",ADDRESS_TOOL.title),el("small",ADDRESS_TOOL.description+" · Lokal"));items.append(card);}if(matchesPromo(search.value,cat)){const card=button("",()=>change(promoWorkspace),"category-tool");card.dataset.tool=PROMO_TOOL.id;card.append(el("strong",PROMO_TOOL.title),el("small",PROMO_TOOL.description+" · Poster lokal, teks AI opsional"));items.append(card);}count.textContent=items.children.length+" alat ditemukan";if(!items.children.length)items.append(el("p","Alat tidak ditemukan. Coba kata kunci lain.","empty"));};
+    const draw=()=>{items.replaceChildren();const matches=findFeatures(search.value,cat);for(const f of matches){const card=button("",()=>change(()=>workspace(f)),"category-tool");card.dataset.tool=f.id;card.append(el("strong",f.title),el("small",f.description));items.append(card);}if(matchesRoi(search.value,cat)){const card=button("",()=>change(roiWorkspace),"category-tool");card.dataset.tool=ROI_TOOL.id;card.append(el("strong",ROI_TOOL.title),el("small",ROI_TOOL.description+" · Lokal"));items.append(card);}if(matchesHpp(search.value,cat)){const card=button("",()=>change(hppWorkspace),"category-tool");card.dataset.tool=HPP_TOOL.id;card.append(el("strong",HPP_TOOL.title),el("small",HPP_TOOL.description+" · Lokal"));items.append(card);}if(matchesAddress(search.value,cat)){const card=button("",()=>change(addressWorkspace),"category-tool");card.dataset.tool=ADDRESS_TOOL.id;card.append(el("strong",ADDRESS_TOOL.title),el("small",ADDRESS_TOOL.description+" · Lokal"));items.append(card);}if(matchesPromo(search.value,cat)){const card=button("",()=>change(promoWorkspace),"category-tool");card.dataset.tool=PROMO_TOOL.id;card.append(el("strong",PROMO_TOOL.title),el("small",PROMO_TOOL.description+" · Poster lokal, teks AI opsional"));items.append(card);}if(matchesQris(search.value,cat)){const card=button("",()=>change(qrisWorkspace),"category-tool");card.dataset.tool=QRIS_TOOL.id;card.append(el("strong",QRIS_TOOL.title),el("small",QRIS_TOOL.description+" · Lokal"));items.append(card);}count.textContent=items.children.length+" alat ditemukan";if(!items.children.length)items.append(el("p","Alat tidak ditemukan. Coba kata kunci lain.","empty"));};
     search.addEventListener("input",draw);draw();
   }
   sideSearch.addEventListener("input",renderNavigation);
@@ -123,8 +124,8 @@ export async function mount({root,ai,version,revision="",signal}){
     groups.replaceChildren();
     const matches=findFeatures(sideSearch.value);
     for(const cat of CATEGORIES){
-      const tools=matches.filter(f=>f.category===cat);const roi=matchesRoi(sideSearch.value,cat),hpp=matchesHpp(sideSearch.value,cat),address=matchesAddress(sideSearch.value,cat),promo=matchesPromo(sideSearch.value,cat);if(!tools.length&&!roi&&!hpp&&!address&&!promo)continue;
-      const details=el("details",null,"nav-category");details.open=!!sideSearch.value.trim()||opened.has(cat)||tools.some(f=>f.id===current?.id)||(roi&&current?.id===ROI_TOOL.id)||(hpp&&current?.id===HPP_TOOL.id)||(address&&current?.id===ADDRESS_TOOL.id)||(promo&&current?.id===PROMO_TOOL.id);
+      const tools=matches.filter(f=>f.category===cat);const roi=matchesRoi(sideSearch.value,cat),hpp=matchesHpp(sideSearch.value,cat),address=matchesAddress(sideSearch.value,cat),promo=matchesPromo(sideSearch.value,cat),qris=matchesQris(sideSearch.value,cat);if(!tools.length&&!roi&&!hpp&&!address&&!promo&&!qris)continue;
+      const details=el("details",null,"nav-category");details.open=!!sideSearch.value.trim()||opened.has(cat)||tools.some(f=>f.id===current?.id)||(roi&&current?.id===ROI_TOOL.id)||(hpp&&current?.id===HPP_TOOL.id)||(address&&current?.id===ADDRESS_TOOL.id)||(promo&&current?.id===PROMO_TOOL.id)||(qris&&current?.id===QRIS_TOOL.id);
       const summary=el("summary",cat);details.append(summary);
       details.addEventListener("toggle",()=>{if(!sideSearch.value.trim()){if(details.open)opened.add(cat);else opened.delete(cat);}});
       for(const f of tools){const item=button(f.title,()=>change(()=>workspace(f)),"nav-tool");item.setAttribute("aria-current",current?.id===f.id?"page":"false");details.append(item);}
@@ -132,9 +133,10 @@ export async function mount({root,ai,version,revision="",signal}){
       if(hpp){const item=button(HPP_TOOL.title,()=>change(hppWorkspace),"nav-tool");item.setAttribute("aria-current",current?.id===HPP_TOOL.id?"page":"false");details.append(item);}
       if(address){const item=button(ADDRESS_TOOL.title,()=>change(addressWorkspace),"nav-tool");item.setAttribute("aria-current",current?.id===ADDRESS_TOOL.id?"page":"false");details.append(item);}
       if(promo){const item=button(PROMO_TOOL.title,()=>change(promoWorkspace),"nav-tool");item.setAttribute("aria-current",current?.id===PROMO_TOOL.id?"page":"false");details.append(item);}
+      if(qris){const item=button(QRIS_TOOL.title,()=>change(qrisWorkspace),"nav-tool");item.setAttribute("aria-current",current?.id===QRIS_TOOL.id?"page":"false");details.append(item);}
       groups.append(details);
     }
-    if(!matches.length&&!matchesRoi(sideSearch.value)&&!matchesHpp(sideSearch.value)&&!matchesAddress(sideSearch.value)&&!matchesPromo(sideSearch.value))groups.append(el("p","Alat tidak ditemukan.","empty"));
+    if(!matches.length&&!matchesRoi(sideSearch.value)&&!matchesHpp(sideSearch.value)&&!matchesAddress(sideSearch.value)&&!matchesPromo(sideSearch.value)&&!matchesQris(sideSearch.value))groups.append(el("p","Alat tidak ditemukan.","empty"));
     setNav();
   }
   function roiWorkspace(){
@@ -254,6 +256,30 @@ export async function mount({root,ai,version,revision="",signal}){
       draw();
     }catch(e){if(!disposed&&epoch===viewEpoch)status.textContent=e?.message==="PROMO_INPUT"?"Lengkapi nama, harga, dan pengaturan poster.":e?.message==="PROMO_AUDIENCE"?"Isi target pembeli.":friendlyError(e);}finally{active=false;if(!disposed&&epoch===viewEpoch)refresh();}}
     const actions=el("div",null,"actions");actions.append(render,write,reset);form.append(actions,status,el("small","Foto tidak dikirim ke AI. Hanya fakta teks dikirim saat Anda menekan Buat 3 pesan WA. Tidak ada pengiriman pesan otomatis."));
+    layout.append(form,output);view.replaceChildren(heading,layout);draw();refresh();
+  }
+  function qrisWorkspace(){
+    page="tool";current=QRIS_TOOL;slots=[];result=null;const epoch=viewEpoch;let source=null,poster=null,loading=false;
+    const heading=el("div",null,"tool-heading");heading.append(button("‹ "+QRIS_TOOL.category,()=>change(()=>categoryView(QRIS_TOOL.category)),"tool-back"),el("h1",QRIS_TOOL.title),el("p","Gunakan gambar QRIS asli dari penyedia pembayaran usaha Anda. Alat ini tidak membuat QRIS atau memverifikasi rekening."));
+    const layout=el("div",null,"layout"),form=el("section",null,"card input-panel"),output=el("section",null,"card roi-output"),status=el("p",null,"status");status.setAttribute("role","status");
+    const file=el("input");file.id="qris-file";file.type="file";file.accept="image/png,image/jpeg,image/webp";
+    const merchant=el("input");merchant.id="qris-merchant";merchant.maxLength=70;merchant.autocomplete="off";
+    const format=el("select");format.id="qris-format";for(const [v,t] of [["A6","A6 — 105 × 148 mm"],["A5","A5 — 148 × 210 mm"]]){const o=el("option",t);o.value=v;format.append(o);}
+    const check=el("input");check.id="qris-confirm";check.type="checkbox";const checkLabel=el("label","Saya memastikan gambar QRIS asli, utuh, milik usaha saya dan nama penerima sesuai.");checkLabel.htmlFor=check.id;
+    const verified=el("input");verified.id="qris-scan-confirm";verified.type="checkbox";const verifiedLabel=el("label","Saya telah memindai pratinjau dan memeriksa nama penerima tanpa melakukan pembayaran.");verifiedLabel.htmlFor=verified.id;
+    const preview=el("div");const data=()=>({format:format.value,merchant:merchant.value,confirmed:check.checked});
+    const labelFor=(f,t)=>{const l=el("label",t);l.htmlFor=f.id;return l;};
+    const save=button("Unduh QRIS PNG",()=>{if(poster&&verified.checked&&!active&&!loading)download({...poster,id:"qris-"+format.value});},"primary");
+    function draw(){output.replaceChildren(el("h2","2. Pratinjau dan uji scan"));if(poster){const p=image(poster);p.className="promo-result";p.alt="Poster QRIS dari gambar sumber";output.append(p,el("small","Piksel gambar sumber cocok dengan ekspor PNG; ini bukan verifikasi QRIS atau nama rekening."),verified,verifiedLabel,save,el("small","Jika pratinjau gagal dipindai, jangan gunakan poster. Cetak PNG dengan ukuran kertas yang dipilih dan uji scan ulang dari hasil cetak sebelum dipasang."));}else output.append(el("p","Poster belum dibuat.","empty"));save.disabled=!poster||!verified.checked||active||loading;}
+    function refresh(){for(const f of [file,merchant,format,check,reset])f.disabled=active||loading;let valid=false;try{if(source){qrisPlan(data(),source.width,source.height);valid=true;}}catch{}render.disabled=active||loading||!valid;save.disabled=!poster||!verified.checked||active||loading;setNav();}
+    function invalidate(){poster=null;verified.checked=false;draw();refresh();}
+    const render=button("Buat poster QRIS lokal",async()=>{if(active||loading||disposed||!source)return;active=true;invalidate();status.textContent="Memeriksa dan menyusun gambar QRIS secara lokal…";try{const p=await renderQrisPoster(source,data(),{signal});if(disposed||epoch!==viewEpoch||signal?.aborted)return;poster=p;status.textContent="Poster siap diuji scan. Tidak ada panggilan AI.";draw();}catch(e){if(!disposed&&epoch===viewEpoch)status.textContent=e?.message==="QRIS_TRANSPARENT"?"Gambar memiliki transparansi. Gunakan gambar resmi berlatar buram.":e?.message==="QRIS_PIXEL_MISMATCH"?"Piksel berubah saat ekspor. Poster ditolak.":friendlyError(e);}finally{active=false;if(!disposed&&epoch===viewEpoch)refresh();}},"primary");
+    const reset=button("Bersihkan data",()=>{source=null;file.value=merchant.value="";check.checked=false;preview.replaceChildren();status.textContent="Data dibersihkan.";invalidate();});
+    file.addEventListener("change",async()=>{source=null;check.checked=false;preview.replaceChildren();invalidate();if(!file.files?.[0])return;loading=true;refresh();try{const a=await readImage(file.files[0]);if(disposed||epoch!==viewEpoch)return;source=a;const p=image(a);p.className="promo-result";p.alt="Gambar QRIS sumber";preview.append(p);status.textContent="Gambar siap. Periksa nama penerima dan konfirmasi.";}catch(e){if(epoch===viewEpoch)status.textContent=friendlyError(e);}finally{loading=false;if(!disposed&&epoch===viewEpoch)refresh();}});
+    for(const f of [merchant,format])f.addEventListener("input",()=>{check.checked=false;invalidate();});
+    check.addEventListener("change",()=>{invalidate();if(source&&check.checked){try{qrisPlan(data(),source.width,source.height);}catch{status.textContent="Ukuran gambar tidak sesuai area cetak tanpa resampling. Pilih A5 atau gunakan file resmi lain (minimal 320 × 320 piksel).";}}});
+    verified.addEventListener("change",()=>{save.disabled=!poster||!verified.checked||active||loading;});
+    form.append(el("h2","1. Gambar QRIS resmi"),labelFor(file,"Unggah gambar QRIS asli"),file,preview,el("small","JPG, PNG, WebP maksimal 8 MB. Tidak ada crop, resize atau pengubahan kode. Foto harus utuh dan berlatar buram."),labelFor(merchant,"Nama usaha tambahan (opsional)"),merchant,labelFor(format,"Ukuran kertas"),format,check,checkLabel,render,reset,status,el("small","Data hanya diproses di ruang kerja ini, tidak dikirim ke AI atau disimpan ke aset sesi. Unduhan memuat QR pembayaran: simpan dengan aman."));
     layout.append(form,output);view.replaceChildren(heading,layout);draw();refresh();
   }
   function chatHome(){

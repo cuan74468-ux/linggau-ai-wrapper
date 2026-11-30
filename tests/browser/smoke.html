@@ -4,6 +4,7 @@ import {mount} from "../../src/app.js";
 import {prepareWorkingPhoto} from "../../src/core/images.js";
 import {renderTextOverlay} from "../../src/core/text-overlay.js";
 import {renderPromoPoster} from "../../src/core/promo-poster.js";
+import {renderQrisPoster} from "../../src/core/qris-poster.js";
 import {getFeature} from "../../src/core/feature-registry.js";
 import {createAIClient} from "../../src/core/ai-client.js";
 import {prepareCutout,composeCutout,backdropPlan,sharpenLocal} from "../../src/core/local-image.js";
@@ -65,7 +66,7 @@ async function run(){
  assert(document.querySelector(".chat-status").textContent.includes("Batas pemakaian"),"failure visible");
  btn(document,"＋ Chat baru").click();btn(document.querySelector(".session-confirm"),"Mulai chat baru").click();
  assert(!document.querySelector(".chat-intro").hidden&&document.querySelector(".chat-messages").hidden,"new chat restores welcome");
- btn(document,"Jelajahi alat kerja").click();assert(document.querySelectorAll(".category-filter").length===8,"all seven categories plus all filter");assert(document.querySelectorAll(".category-tool").length===46,"all tools reachable from welcome");nav.querySelector('[aria-label="Asisten AI"]').click();
+ btn(document,"Jelajahi alat kerja").click();assert(document.querySelectorAll(".category-filter").length===8,"all seven categories plus all filter");assert(document.querySelectorAll(".category-tool").length===47,"all tools reachable from welcome");nav.querySelector('[aria-label="Asisten AI"]').click();
  const openTool=(category,id)=>{nav.querySelector('[aria-label="Cari alat"]').click();const cat=[...document.querySelectorAll(".category-filter")].find(b=>b.dataset.category===category);assert(cat,"category "+category);cat.click();assert(document.querySelector(".category-filter[aria-pressed=true]").dataset.category===category,"active filter");const tool=document.querySelector('[data-tool="'+id+'"]');assert(tool,"tool "+id);tool.click();};
  openTool("Editor & Manipulasi Visual","background");
  const input=document.querySelector("#photo-0");
@@ -135,7 +136,7 @@ async function run(){
  document.querySelector('input[name="param-background"][value="Putih bersih"]').click();btn(document,"Proses foto").click();
  await wait(()=>btn(document,"Sesuai, gunakan"),"portrait route review");assert(calls===0,"portrait solid background must remain local");btn(document,"Sesuai, gunakan").click();await wait(()=>btn(document,"Unduh gambar"),"portrait accepted");
  document.querySelector(".advanced-settings").open=true;document.querySelector(".precision-correction").open=true;btn(document,"Deteksi objek (AI lokal)").click();await wait(()=>document.querySelector(".input-panel .status").textContent.includes("Perapian tepi foto belum berhasil"),"portrait failure feedback");
- nav.querySelector('[aria-label="Cari alat"]').click();const search=document.querySelector('input[aria-label="Cari alat"]');assert(document.querySelectorAll(".category-tool").length===46,"42 registered tools plus four local/hybrid tools discoverable");search.value="rubrik";search.dispatchEvent(new Event("input",{bubbles:true}));assert(document.querySelectorAll(".category-tool").length===1,"search finds education tool");document.querySelector(".category-tool").click();assert(document.querySelector(".required-fields #param-learningTopic"),"essential brief visible");assert(!document.querySelector(".advanced-settings").open,"text advanced collapsed");assert(document.documentElement.scrollWidth<=window.innerWidth+1,"education 360px overflow");
+ nav.querySelector('[aria-label="Cari alat"]').click();const search=document.querySelector('input[aria-label="Cari alat"]');assert(document.querySelectorAll(".category-tool").length===47,"42 registered tools plus five local/hybrid tools discoverable");search.value="rubrik";search.dispatchEvent(new Event("input",{bubbles:true}));assert(document.querySelectorAll(".category-tool").length===1,"search finds education tool");document.querySelector(".category-tool").click();assert(document.querySelector(".required-fields #param-learningTopic"),"essential brief visible");assert(!document.querySelector(".advanced-settings").open,"text advanced collapsed");assert(document.documentElement.scrollWidth<=window.innerWidth+1,"education 360px overflow");
  nav.querySelector('[aria-label="Aset sesi"]').click();
  const first=document.querySelector(".workspace .grid article");assert(first,"saved asset exists");const pick=first.querySelector('select[aria-label="Fitur tujuan"]');pick.value="background:0";btn(first,"Pakai ulang").click();
  await wait(()=>document.querySelector(".source-preview")?.textContent.includes("Hasil sesi"),"asset reuse without upload");
@@ -165,7 +166,13 @@ async function run(){
  for(const [k,v] of Object.entries(promoInput)){const f=document.querySelector("#promo-"+k);f.value=v;f.dispatchEvent(new Event("input",{bubbles:true}));}
  const beforePromo=chatCalls;await wait(()=>!btn(document,"Buat poster lokal").disabled,"promo photo ready");btn(document,"Buat poster lokal").click();await wait(()=>btn(document,"Unduh poster PNG"),"local poster result");assert(calls===0&&chatCalls===beforePromo,"poster no AI call");btn(document,"Buat 3 pesan WA").click();await wait(()=>chatCalls===beforePromo+1,"one WA call");resolveChat({kind:"text",text:"OPSI 1 — INFORMATIF\nBakso Rp15.000.\nOPSI 2 — PERSUASIF\nPesan bakso Rp15.000.\nOPSI 3 — RINGKAS\nBakso Rp15.000, pesan yuk."});await wait(()=>document.querySelector('[aria-label="OPSI 3 — RINGKAS"]'),"three WA copy options");assert(chatCalls===beforePromo+1&&calls===0,"WA text only");assert(document.documentElement.scrollWidth<=window.innerWidth+1,"promo 360px overflow");document.querySelector("#promo-price").value="Rp16.000";document.querySelector("#promo-price").dispatchEvent(new Event("input",{bubbles:true}));assert(!btn(document,"Unduh poster PNG")&&!document.querySelector('[aria-label="OPSI 3 — RINGKAS"]'),"changed offer invalidates both outputs");
  nav.querySelector('[aria-label="Cari alat"]').click();
- const ids=[...document.querySelectorAll(".category-tool")].map(b=>b.dataset.tool);assert(ids.length===46,"all 46 tool entries");
+ // Non-payment synthetic fixture; no real QR or merchant details in repository.
+ const qFixture=document.createElement("canvas");qFixture.width=qFixture.height=400;const qc=qFixture.getContext("2d");qc.fillStyle="#fff";qc.fillRect(0,0,400,400);qc.fillStyle="#000";qc.fillRect(70,70,210,190);
+ const qBlob=await new Promise(r=>qFixture.toBlob(r,"image/png"));const qAsset={mimeType:"image/png",base64:qFixture.toDataURL("image/png").split(",")[1]};
+ for(const format of ["A6","A5"]){const q=await renderQrisPoster(qAsset,{format,merchant:"Toko Contoh",confirmed:true});assert(q.sourcePixelsVerified&&q.width===(format==="A6"?1240:1748),"QRIS export pixel verification "+format);}
+ const qCard=document.querySelector('[data-tool="qris-poster"]');assert(qCard,"QRIS catalog");qCard.click();const qFile=document.querySelector("#qris-file"),qDt=new DataTransfer();qDt.items.add(new File([qBlob],"fixture.png",{type:"image/png"}));qFile.files=qDt.files;qFile.dispatchEvent(new Event("change",{bubbles:true}));await wait(()=>!document.querySelector("#qris-confirm").disabled,"QRIS image loaded");assert(btn(document,"Buat poster QRIS lokal").disabled,"QRIS source confirmation required");document.querySelector("#qris-confirm").click();btn(document,"Buat poster QRIS lokal").click();await wait(()=>btn(document,"Unduh QRIS PNG"),"QRIS poster");assert(btn(document,"Unduh QRIS PNG").disabled,"QRIS scan confirmation required");document.querySelector("#qris-scan-confirm").click();await wait(()=>!btn(document,"Unduh QRIS PNG").disabled,"QRIS scan attestation");document.querySelector("#qris-merchant").value="Nama baru";document.querySelector("#qris-merchant").dispatchEvent(new Event("input",{bubbles:true}));assert(!btn(document,"Unduh QRIS PNG")&&!document.querySelector("#qris-confirm").checked,"QRIS edits invalidate confirmation");assert(calls===0&&chatCalls===beforePromo+1,"QRIS zero provider calls");assert(document.documentElement.scrollWidth<=window.innerWidth+1,"QRIS 360px overflow");
+ nav.querySelector('[aria-label="Cari alat"]').click();
+ const ids=[...document.querySelectorAll(".category-tool")].map(b=>b.dataset.tool);assert(ids.length===47,"all 47 tool entries");
  for(const id of ids){
   nav.querySelector('[aria-label="Cari alat"]').click();
   const item=[...document.querySelectorAll(".category-tool")].find(b=>b.dataset.tool===id);assert(item,"catalog item "+id);item.click();
@@ -173,7 +180,7 @@ async function run(){
   assert(document.querySelector(".input-panel"),"input panel "+id);
   assert(document.documentElement.scrollWidth<=window.innerWidth+1,"360px overflow "+id);
   if(id==="poster"){const cta=document.querySelector("#param-cta");assert(cta&&cta.closest(".required-fields")&&!cta.closest("details"),"poster CTA directly accessible");}
-  if(!["roi-calculator","hpp-calculator","address-label","photo-promo"].includes(id)){const action=btn(document,"Buat teks")||btn(document,"Buat gambar")||btn(document,"Proses foto");assert(action,"clear action label "+id);assert(!document.querySelector(".advanced-settings").open,"advanced collapsed "+id);}
+  if(!["roi-calculator","hpp-calculator","address-label","photo-promo","qris-poster"].includes(id)){const action=btn(document,"Buat teks")||btn(document,"Buat gambar")||btn(document,"Proses foto");assert(action,"clear action label "+id);assert(!document.querySelector(".advanced-settings").open,"advanced collapsed "+id);}
  }
  assert(calls===0,"opening all tool forms must not call AI");
  // Actual Canvas rendering with an injected test-only provider image.
@@ -185,7 +192,7 @@ async function run(){
   assert(copyCalls.join(" ").includes("BAKSO LEN Rp15.000!")&&copyCalls.join(" ").includes("Pesan sekarang"),"literal headline and CTA drawn");
   assert(calls===1,"one backdrop request only");const picture=await img(out);assert(picture.naturalWidth===1280&&picture.naturalHeight===1600,"PNG decodes");
  }finally{CanvasRenderingContext2D.prototype.fillText=originalFill;}
- window.__smoke={ok:true,detail:"Linggau design tokens, three fixed mobile destinations, category filters, welcome discovery, 12MP working-photo resize and alpha preservation, PNG round-trip, local sharpen, 360px workspace, alpha upload, review, product mode and automatic opaque input workflow, asset chaining, inline clear confirmation, literal poster overlay, local advertising and HPP calculators, all 46 mobile workspaces, two-corner region correction, rejection and mocked vision failure feedback passed"};
+ window.__smoke={ok:true,detail:"Linggau design tokens, three fixed mobile destinations, category filters, welcome discovery, 12MP working-photo resize and alpha preservation, PNG round-trip, local sharpen, 360px workspace, alpha upload, review, product mode and automatic opaque input workflow, asset chaining, inline clear confirmation, literal poster overlay, local advertising and HPP calculators, all 47 mobile workspaces, two-corner region correction, rejection and mocked vision failure feedback passed"};
 }
 run().catch(e=>{window.__smoke={ok:false,detail:(e.stack||String(e))+" | status: "+document.querySelector(".input-panel .status")?.textContent+" | output: "+document.querySelector(".output-panel")?.textContent?.slice(0,400)}});
 </script></body></html>
