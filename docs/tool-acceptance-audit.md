@@ -76,3 +76,6 @@ Output UI: display actual local checks on result card, expand warnings by defaul
 
 ## 30 November 2026 — UMKM operations candidate
 Doc 07 active priority: business-sop and wa-promo-copy added to central registry, presets, rules, professional skills and text contracts; 42 AI tools + 2 local calculators. SOP checklist and WA exact duplicate checks are structural only. Live provider and owner acceptance NOT RUN. Integrated photo poster, local address/label and complex product quality remain open. No pointer or production change.
+
+## 30 November 2026 — local address and label candidate
+Smart Address Parser and Label (address-label) adds a 45th workspace (42 AI + 3 local). Explicit labels and conservative line extraction only; unknown and conflicting lines remain visible. Manual confirmation required and invalidated by edits. HTML offline print export: 58mm roll (52mm content, driver length), A6 105x148mm. No provider, persistent storage, geocoding, postal lookup or automatic print. Printer/Canvas download and long-label physical UAT pending; QRIS tabletop poster and photo promo integration remain separate gaps. Do not claim verified addresses or universal printer compatibility.

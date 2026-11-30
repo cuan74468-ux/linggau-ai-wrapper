@@ -13,6 +13,7 @@ import {createChatSession,CHAT_MAX_INPUT} from "./core/chat.js";
 import {renderChatBody} from "./core/chat-render.js";
 import {ROI_TOOL,matchesRoi,calculateAds,adsReport} from "./core/roi-calculator.js";
 import {HPP_TOOL,matchesHpp,calculateHpp,hppReport} from "./core/hpp-calculator.js";
+import {ADDRESS_TOOL,matchesAddress,parseAddress,validateAddress,labelHtml,ADDRESS_LIMITS} from "./core/address-label.js";
 
 function el(tag,text,cls){const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;}
 function button(text,fn,cls){const n=el("button",text,cls);n.type="button";n.addEventListener("click",fn);return n;}
@@ -108,7 +109,7 @@ export async function mount({root,ai,version,revision="",signal}){
     const filters=el("div",null,"catalog-filters");filters.setAttribute("role","group");filters.setAttribute("aria-label","Kategori alat");
     for(const [key,label] of [["all","Semua"],...CATEGORIES.map((c,i)=>[c,categoryNames[i]||c])]){const chip=button(label,()=>change(()=>categoryView(key)),"category-filter");chip.dataset.category=key;chip.setAttribute("aria-label",key==="all"?"Semua kategori":key);chip.setAttribute("aria-pressed",String(key===cat));filters.append(chip);}
     const items=el("div",null,"category-tools"),count=el("p","","catalog-count");count.setAttribute("role","status");view.replaceChildren(head,search,filters,count,items);
-    const draw=()=>{items.replaceChildren();const matches=findFeatures(search.value,cat);for(const f of matches){const card=button("",()=>change(()=>workspace(f)),"category-tool");card.dataset.tool=f.id;card.append(el("strong",f.title),el("small",f.description));items.append(card);}if(matchesRoi(search.value,cat)){const card=button("",()=>change(roiWorkspace),"category-tool");card.dataset.tool=ROI_TOOL.id;card.append(el("strong",ROI_TOOL.title),el("small",ROI_TOOL.description+" · Lokal"));items.append(card);}if(matchesHpp(search.value,cat)){const card=button("",()=>change(hppWorkspace),"category-tool");card.dataset.tool=HPP_TOOL.id;card.append(el("strong",HPP_TOOL.title),el("small",HPP_TOOL.description+" · Lokal"));items.append(card);}count.textContent=items.children.length+" alat ditemukan";if(!items.children.length)items.append(el("p","Alat tidak ditemukan. Coba kata kunci lain.","empty"));};
+    const draw=()=>{items.replaceChildren();const matches=findFeatures(search.value,cat);for(const f of matches){const card=button("",()=>change(()=>workspace(f)),"category-tool");card.dataset.tool=f.id;card.append(el("strong",f.title),el("small",f.description));items.append(card);}if(matchesRoi(search.value,cat)){const card=button("",()=>change(roiWorkspace),"category-tool");card.dataset.tool=ROI_TOOL.id;card.append(el("strong",ROI_TOOL.title),el("small",ROI_TOOL.description+" · Lokal"));items.append(card);}if(matchesHpp(search.value,cat)){const card=button("",()=>change(hppWorkspace),"category-tool");card.dataset.tool=HPP_TOOL.id;card.append(el("strong",HPP_TOOL.title),el("small",HPP_TOOL.description+" · Lokal"));items.append(card);}if(matchesAddress(search.value,cat)){const card=button("",()=>change(addressWorkspace),"category-tool");card.dataset.tool=ADDRESS_TOOL.id;card.append(el("strong",ADDRESS_TOOL.title),el("small",ADDRESS_TOOL.description+" · Lokal"));items.append(card);}count.textContent=items.children.length+" alat ditemukan";if(!items.children.length)items.append(el("p","Alat tidak ditemukan. Coba kata kunci lain.","empty"));};
     search.addEventListener("input",draw);draw();
   }
   sideSearch.addEventListener("input",renderNavigation);
@@ -121,16 +122,17 @@ export async function mount({root,ai,version,revision="",signal}){
     groups.replaceChildren();
     const matches=findFeatures(sideSearch.value);
     for(const cat of CATEGORIES){
-      const tools=matches.filter(f=>f.category===cat);const roi=matchesRoi(sideSearch.value,cat),hpp=matchesHpp(sideSearch.value,cat);if(!tools.length&&!roi&&!hpp)continue;
-      const details=el("details",null,"nav-category");details.open=!!sideSearch.value.trim()||opened.has(cat)||tools.some(f=>f.id===current?.id)||(roi&&current?.id===ROI_TOOL.id)||(hpp&&current?.id===HPP_TOOL.id);
+      const tools=matches.filter(f=>f.category===cat);const roi=matchesRoi(sideSearch.value,cat),hpp=matchesHpp(sideSearch.value,cat),address=matchesAddress(sideSearch.value,cat);if(!tools.length&&!roi&&!hpp&&!address)continue;
+      const details=el("details",null,"nav-category");details.open=!!sideSearch.value.trim()||opened.has(cat)||tools.some(f=>f.id===current?.id)||(roi&&current?.id===ROI_TOOL.id)||(hpp&&current?.id===HPP_TOOL.id)||(address&&current?.id===ADDRESS_TOOL.id);
       const summary=el("summary",cat);details.append(summary);
       details.addEventListener("toggle",()=>{if(!sideSearch.value.trim()){if(details.open)opened.add(cat);else opened.delete(cat);}});
       for(const f of tools){const item=button(f.title,()=>change(()=>workspace(f)),"nav-tool");item.setAttribute("aria-current",current?.id===f.id?"page":"false");details.append(item);}
       if(roi){const item=button(ROI_TOOL.title,()=>change(roiWorkspace),"nav-tool");item.setAttribute("aria-current",current?.id===ROI_TOOL.id?"page":"false");details.append(item);}
       if(hpp){const item=button(HPP_TOOL.title,()=>change(hppWorkspace),"nav-tool");item.setAttribute("aria-current",current?.id===HPP_TOOL.id?"page":"false");details.append(item);}
+      if(address){const item=button(ADDRESS_TOOL.title,()=>change(addressWorkspace),"nav-tool");item.setAttribute("aria-current",current?.id===ADDRESS_TOOL.id?"page":"false");details.append(item);}
       groups.append(details);
     }
-    if(!matches.length&&!matchesRoi(sideSearch.value)&&!matchesHpp(sideSearch.value))groups.append(el("p","Alat tidak ditemukan.","empty"));
+    if(!matches.length&&!matchesRoi(sideSearch.value)&&!matchesHpp(sideSearch.value)&&!matchesAddress(sideSearch.value))groups.append(el("p","Alat tidak ditemukan.","empty"));
     setNav();
   }
   function roiWorkspace(){
@@ -182,6 +184,34 @@ export async function mount({root,ai,version,revision="",signal}){
       }catch(err){status.textContent=err?.message==="HPP_RESULT_RANGE"?"Target impas melampaui batas hitung aman. Periksa margin, harga dan biaya tetap.":"Gunakan angka bulat yang valid. Harga jual dan porsi minimal 1; porsi layak jual tidak boleh melebihi perkiraan porsi.";reset("Periksa angka sebelum menghitung.");}
     });
     layout.append(form,output);view.replaceChildren(heading,layout);
+  }
+  function addressWorkspace(){
+    page="tool";current=ADDRESS_TOOL;slots=[];result=null;
+    const heading=el("div",null,"tool-heading");heading.append(button("‹ "+ADDRESS_TOOL.category,()=>change(()=>categoryView(ADDRESS_TOOL.category)),"tool-back"),el("h1",ADDRESS_TOOL.title),el("p","Tempel alamat chat, periksa hasil, lalu unduh label. Data tidak dikirim ke AI atau disimpan oleh alat ini."));
+    const layout=el("div",null,"layout"),form=el("section",null,"card input-panel"),output=el("section",null,"card roi-output");
+    const source=el("textarea");source.id="address-source";source.rows=6;source.maxLength=4000;source.autocomplete="off";source.placeholder="Nama: Budi\nWA: 081234567890\nAlamat: Jalan Contoh No. 10\nKode pos: 12345";
+    const sourceLabel=el("label","Teks alamat pelanggan");sourceLabel.htmlFor=source.id;
+    const status=el("p",null,"status");status.setAttribute("role","status");const extra=el("textarea");extra.readOnly=true;extra.rows=3;extra.hidden=true;extra.setAttribute("aria-label","Baris belum dipetakan");
+    const fields={};let dirty=false;
+    const fieldDefs=[["name","Nama penerima"],["phone","Nomor telepon"],["address","Alamat lengkap"],["postal","Kode pos (opsional)"],["sender","Pengirim (opsional)"],["note","Catatan atau patokan (opsional)"]];
+    const check=el("input");check.type="checkbox";check.id="address-confirm";
+    const checkLabel=el("label","Saya sudah memeriksa semua data dan baris yang belum dipetakan.");checkLabel.htmlFor=check.id;
+    const format=el("select");format.id="address-format";for(const [v,l] of [["58mm","Thermal 58 mm"],["A6","A6 — 105 × 148 mm"]]){const o=el("option",l);o.value=v;format.append(o);}const formatLabel=el("label","Ukuran kertas");formatLabel.htmlFor=format.id;
+    const preview=el("div");preview.setAttribute("aria-live","polite");const save=button("Unduh label HTML",()=>{try{
+      if(dirty||!check.checked)throw Error("ADDRESS_CONFIRM_REQUIRED");
+      const data=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));
+      const html=labelHtml(data,format.value,check.checked),url=URL.createObjectURL(new Blob([html],{type:"text/html;charset=utf-8"}));const a=el("a");a.href=url;a.download="linggau-label-"+format.value+".html";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);status.textContent="Unduhan diminta. Buka file, lalu cetak dengan ukuran kertas yang dipilih.";
+    }catch{status.textContent="Periksa alamat, nomor telepon, dan konfirmasi sebelum mengunduh.";}},"primary");
+    function draw(){const data=Object.fromEntries(Object.entries(fields).map(([k,v])=>[k,v.value]));preview.replaceChildren();for(const [k,label] of fieldDefs){if(data[k]){const block=el("div");const value=el("p",data[k]);value.style.whiteSpace="pre-wrap";value.style.overflowWrap="anywhere";block.append(el("strong",label),value);preview.append(block);}}let valid=false;try{validateAddress(data);valid=true;}catch{}save.disabled=dirty||!valid||!check.checked;}
+    function invalidate(){check.checked=false;draw();}
+    const parse=button("Pisahkan alamat",()=>{try{const r=parseAddress(source.value);for(const [k,v] of Object.entries(r.fields))fields[k].value=v;extra.value=r.unassigned.join("\n");extra.hidden=!r.unassigned.length;dirty=false;status.textContent=r.warnings.join(" ")||"Data dikenali. Periksa kembali dengan chat asli.";invalidate();}catch{dirty=true;invalidate();status.textContent="Teks terlalu panjang. Batasi hingga 4.000 karakter.";}},"primary");
+    form.append(el("h2","1. Tempel alamat"),sourceLabel,source,parse,status,extra,el("h2","2. Periksa dan lengkapi"));
+    for(const [k,label] of fieldDefs){const l=el("label",label),input=el(k==="address"?"textarea":"input");input.id="address-"+k;l.htmlFor=input.id;input.maxLength=ADDRESS_LIMITS[k];input.autocomplete="off";if(k==="address")input.rows=4;else input.type=k==="phone"?"tel":"text";if(k==="postal")input.inputMode="numeric";fields[k]=input;input.addEventListener("input",invalidate);form.append(l,input);}
+    source.addEventListener("input",()=>{dirty=true;extra.value="";extra.hidden=true;status.textContent="Teks sumber berubah. Pisahkan alamat kembali.";invalidate();});
+    const reset=button("Bersihkan data",()=>{source.value="";extra.value="";extra.hidden=true;for(const f of Object.values(fields))f.value="";dirty=false;status.textContent="Data dibersihkan.";invalidate();});
+    format.addEventListener("change",invalidate);check.addEventListener("change",draw);
+    output.append(el("h2","3. Pratinjau dan unduh"),el("small","Pratinjau isi, bukan simulasi ukuran kertas."),preview,formatLabel,format,check,checkLabel,save,reset,el("small","Buka file HTML yang diunduh di browser. Pilih Cetak, skala 100%, margin nol, matikan header/footer; untuk thermal pilih roll 58 mm dan panjang sesuai isi. A6 memakai 105 × 148 mm. Periksa pratinjau dan hasil cetak; printer/driver menentukan area cetak aktual. Jangan cetak jika ada bagian terpotong."),el("small","File mengandung data pelanggan. Simpan dan hapus secara aman; alat tidak memverifikasi lokasi atau kode pos."));
+    layout.append(form,output);view.replaceChildren(heading,layout);draw();
   }
   function chatHome(){
     page="home";current=null;slots=[];result=null;
