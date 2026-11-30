@@ -86,7 +86,7 @@ async function run(){
  openTool("Studio Foto & Model AI","product-photo");
  assert(document.querySelector("#precision-mode").value==="strict","product defaults to precision");
  assert(document.querySelector("#precision-mode").closest(".mode-area")&&!document.querySelector("#precision-mode").closest("details"),"mode selector visible outside advanced settings");
- const mode=document.querySelector("#precision-mode");mode.value="ai";mode.dispatchEvent(new Event("change"));assert(document.querySelector(".mode-area").textContent.includes("Foto dikirim ke Gemini"),"explicit generative disclosure");mode.value="strict";mode.dispatchEvent(new Event("change"));assert(document.querySelector(".precision-panel").textContent.includes("Beta:"),"honest segmentation beta disclosure");
+ const mode=document.querySelector("#precision-mode");mode.value="ai";mode.dispatchEvent(new Event("change"));assert(document.querySelector(".mode-area").textContent.includes("Foto dikirim ke Gemini"),"explicit generative disclosure");mode.value="strict";mode.dispatchEvent(new Event("change"));assert(document.querySelector(".precision-panel").textContent.includes("Pilih latar dan klik Proses foto"),"plain-language primary workflow");
  assert(document.querySelector("#param-notes").parentElement.hidden,"hidden unsupported notes");
  assert(document.querySelectorAll(".mobile-item").length===3&&nav.querySelector('[aria-label="Cari alat"]').getAttribute("aria-current")==="page","tools destination active");
  assert(!document.querySelector(".advanced-settings").open,"advanced settings collapsed");
@@ -101,8 +101,7 @@ async function run(){
  btn(document,"Proses foto").click();
  await wait(()=>document.querySelector(".input-panel .status").textContent.includes("Latar produk belum cocok"),"daily complex auto blocked");
  assert(!btn(document,"Sesuai, gunakan")&&!btn(document,"Unduh gambar")&&calls===0,"no unchecked export or provider call");
- const beta=document.querySelector("#product-complex-beta");assert(beta&&!beta.checked,"beta off by default");beta.click();
- btn(document,"Proses foto").click();
+ const beta=document.querySelector("#product-complex-beta");assert(beta&&!beta.checked,"beta off by default");assert(!document.querySelector(".precision-correction").open,"failed auto does not force manual controls");assert(btn(document,"Pilih objek dengan satu klik")&&btn(document,"Coba otomatis (beta)"),"simple recovery choices");btn(document,"Coba otomatis (beta)").click();
  await wait(()=>btn(document,"Sesuai, gunakan"),"explicit beta detection and processing");
  assert(calls===0,"solid background uses no Gemini");
  btn(document,"Sesuai, gunakan").click();
@@ -115,7 +114,7 @@ async function run(){
  const regionButton=btn(document,"Batasi area produk"),maskCanvas=document.querySelector(".mask-canvas");
  assert(regionButton&&!regionButton.hidden&&maskCanvas.clientWidth>0,"region correction visible for product");
  function corner(x,y){const rect=maskCanvas.getBoundingClientRect();maskCanvas.dispatchEvent(new MouseEvent("click",{bubbles:true,clientX:rect.left+maskCanvas.clientLeft+x*maskCanvas.clientWidth,clientY:rect.top+maskCanvas.clientTop+y*maskCanvas.clientHeight}));}
- regionButton.click();corner(.25,.20);
+ const beforeIdle=maskCanvas.toDataURL();corner(.5,.5);assert(maskCanvas.toDataURL()===beforeIdle,"idle canvas click cannot redraw mask or create polygon");regionButton.click();corner(.25,.20);
  assert(document.querySelector(".mask-area").textContent.includes("Ketuk sudut yang berseberangan"),"first corner only prompts second");
  corner(.26,.21);await wait(()=>document.querySelector(".input-panel .status").textContent.includes("Area terlalu kecil"),"small region refusal");
  assert(!btn(document,"Tambah bagian objek").hidden,"failed region retains previous mask");
