@@ -76,8 +76,10 @@ async function run(){
  await wait(()=>document.querySelector(".mask-area")?.textContent.includes("Transparansi foto aktif"),"alpha input");
  const transparentBox=document.querySelector(".precision-option input");transparentBox.click();
  const process=btn(document,"Proses foto");await wait(()=>!process.disabled,"process enabled");process.click();
- const accept=await wait(()=>btn(document,"Sesuai, gunakan"),"review");
- assert(!btn(document,"Unduh gambar"),"unreviewed output cannot download");accept.click();
+ const stale=await wait(()=>btn(document,"Sesuai, gunakan"),"review");
+ assert(!btn(document,"Unduh gambar"),"unreviewed output cannot download");assert(document.querySelector(".output-panel").textContent.includes("Periksa sesuai tujuan alat"),"feature specific review visible");
+ btn(document,"Pengaturan").click();transparentBox.click();assert(!btn(document,"Sesuai, gunakan")&&document.querySelector(".output-panel").textContent.includes("Pengaturan berubah"),"changed settings invalidate pending review");stale.click();assert(!btn(document,"Unduh gambar"),"stale detached accept cannot export");
+ transparentBox.click();btn(document,"Proses foto").click();const accept=await wait(()=>btn(document,"Sesuai, gunakan"),"new review");accept.click();
  await wait(()=>btn(document,"Unduh gambar"),"accepted result");
  assert(calls===0,"local export must use zero AI calls");
  assert(document.documentElement.scrollWidth<=window.innerWidth+1,"360px overflow");

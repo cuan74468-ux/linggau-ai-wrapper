@@ -3,6 +3,7 @@ import { createAIClient, friendlyError } from "./core/ai-client.js";
 import { createAssetStore } from "./core/assets.js";
 import { readImage, decodeImage, prepareWorkingPhoto } from "./core/images.js";
 import {assessOutput} from "./core/quality.js";
+import {captureResultContext,sameResultContext,elapsedLabel} from "./core/result-context.js";
 import {supportsPrecision,backdropPlan,sharpenLocal,prepareCutout,composeCutout} from "./core/local-image.js";
 import {validPolygon,validateDimensions} from "./core/pixels.js";
 import {processingRoute,primaryFieldIds} from "./core/processing-router.js";
@@ -354,6 +355,7 @@ export async function mount({root,ai,version,revision="",signal}){
       target.append(field,actions,feedback);
     }
     const checks=asset.quality?.checks||[],warnings=checks.filter(c=>c.state==="warn");
+    if(asset.quality?.review?.length){const manual=el("details",null,"quality-panel");manual.append(el("summary","Panduan pemeriksaan hasil"));for(const item of asset.quality.review)manual.append(el("p","• "+item));manual.append(el("small","Kriteria penilaian pengguna; bukan jaminan kualitas atau fakta."));target.append(manual);}
     if(checks.length){
       const notice=el("details",null,"quality-panel result-warning");notice.open=warnings.length>0;notice.append(el("summary",warnings.length?"Perlu diperiksa ("+warnings.length+")":"Pemeriksaan format · "+checks.length+" lulus"));
       for(const c of checks)notice.append(el("p",(c.state==="pass"?"Lulus: ":"Periksa: ")+c.label,c.state==="pass"?"quality-pass":"quality-warn"));
@@ -376,7 +378,7 @@ export async function mount({root,ai,version,revision="",signal}){
   }
   function workspace(f,initial=null,initialIndex=0){
     page="tool";current=f;slots=f.slots.map(()=>null);result=null;
-    const epoch=viewEpoch;let loading=0;const revisions=f.slots.map(()=>0);const values={};const inputs=[];const radios=new Map();const fieldGroups=new Map();
+    const epoch=viewEpoch;let loading=0,maskRevision=0,resultContext=null,pendingReview=null;const revisions=f.slots.map(()=>0);const values={};const inputs=[];const radios=new Map();const fieldGroups=new Map();
     const localSharpen=f.id==="sharpen",precisionSupported=supportsPrecision(f.id),primaryIds=primaryFieldIds(f);let precision=precisionSupported,points=[],maskSource=undefined,maskCanvas=null,maskImage=null,maskControls=[],useAlpha=false,transparent=false,alphaAvailable=false,drawMode=false,visionMask=null,visionBusy=false,brushMode=0,shadow=false,subjectKind=["background","formal-photo"].includes(f.id)?"person":"object",autoDetect=null,regionControl=null,cancelRegion=null,productBeta=false,betaLabel=null,betaBox=null;
     const heading=el("div",null,"tool-heading");const back=button("‹ "+f.category,()=>change(()=>categoryView(f.category)),"tool-back");heading.append(back,el("h1",f.title),el("p",f.description));view.replaceChildren(heading);
     const layout=el("div",null,"layout"), form=el("section",null,"card input-panel"), output=el("section",null,"card output-panel");
@@ -391,7 +393,16 @@ export async function mount({root,ai,version,revision="",signal}){
     const status=el("p","", "status");status.setAttribute("role","status");
     const blocker=el("p",null,"process-blocker");blocker.setAttribute("role","status");blocker.id="process-blocker";
     const run=button("Proses AI",process,"primary"), retry=button("Coba Lagi",process);retry.hidden=true;run.setAttribute("aria-describedby",blocker.id);
+    const contextMode=()=>({precision,transparent,shadow,subjectKind,productBeta,maskRevision});
+    function invalidateChangedResult(){
+      if(!resultContext||sameResultContext(resultContext,values,slots,contextMode()))return;
+      if(pendingReview?.state()==="pending")pendingReview.reject();
+      pendingReview=null;resultContext=null;result=null;
+      output.replaceChildren(el("h2","Pengaturan berubah"),el("p","Buat hasil baru agar sesuai dengan foto dan pilihan saat ini. Hasil yang sudah disimpan tetap tersedia di Aset sesi.","empty"));
+      status.textContent="Pengaturan berubah. Proses kembali.";ready.textContent="Siap digunakan";
+    }
     function refresh(){
+      if(!active)invalidateChangedResult();
       const disabled=active||loading>0||visionBusy;
       let available=client.available()[{"image-to-image":"imageToImage","text-to-image":"textToImage","text-to-text":"textToText"}[f.engine]];
       if(localSharpen)available=true;
@@ -489,7 +500,7 @@ export async function mount({root,ai,version,revision="",signal}){
       const alphaToggle=button("Pakai transparansi foto",()=>{if(active||!alphaAvailable)return;visionMask=null;previousSelection=null;regionPicking=false;regionFirst=null;pickPoint=false;drawMode=false;setBrush(0);useAlpha=true;points=[];update();});alphaToggle.hidden=true;
       const manualToggle=button("Tandai manual",()=>{if(active)return;visionMask=null;previousSelection=null;regionPicking=false;regionFirst=null;pickPoint=false;drawMode=false;setBrush(0);useAlpha=false;points=[];update();});manualToggle.hidden=true;
       const trace=button("Gambar garis",()=>{if(active)return;regionPicking=false;regionFirst=null;pickPoint=false;drawMode=!drawMode;canvas.style.touchAction=drawMode?"none":"manipulation";trace.textContent=drawMode?"Mode garis aktif":"Gambar garis";trace.setAttribute("aria-pressed",String(drawMode));});trace.setAttribute("aria-pressed","false");
-      const update=()=>{count.textContent=visionMask?"Objek terdeteksi · periksa dan koreksi":useAlpha?"Transparansi foto aktif":points.length?points.length+" titik · "+(validPolygon(points)?"siap diproses":"kelilingi seluruh objek"):"Siap deteksi otomatis";alphaToggle.hidden=!alphaAvailable||useAlpha;manualToggle.hidden=!useAlpha&&!visionMask;trace.hidden=useAlpha||!!visionMask;undo.hidden=useAlpha||!!visionMask;reset.hidden=useAlpha||!!visionMask;plus.hidden=minus.hidden=!visionMask;addRegion.hidden=!visionMask||subjectKind!=="object";undoRegion.hidden=!visionMask||!previousSelection||subjectKind!=="object";drawMask();refresh();};
+      const update=()=>{++maskRevision;count.textContent=visionMask?"Objek terdeteksi · periksa dan koreksi":useAlpha?"Transparansi foto aktif":points.length?points.length+" titik · "+(validPolygon(points)?"siap diproses":"kelilingi seluruh objek"):"Siap deteksi otomatis";alphaToggle.hidden=!alphaAvailable||useAlpha;manualToggle.hidden=!useAlpha&&!visionMask;trace.hidden=useAlpha||!!visionMask;undo.hidden=useAlpha||!!visionMask;reset.hidden=useAlpha||!!visionMask;plus.hidden=minus.hidden=!visionMask;addRegion.hidden=!visionMask||subjectKind!=="object";undoRegion.hidden=!visionMask||!previousSelection||subjectKind!=="object";drawMask();refresh();};
       img.onload=()=>{if(epoch!==viewEpoch||maskSource!==source||maskCanvas!==canvas)return;const s=Math.min(1,600/Math.max(img.naturalWidth,img.naturalHeight));canvas.width=Math.max(1,Math.round(img.naturalWidth*s));canvas.height=Math.max(1,Math.round(img.naturalHeight*s));maskImage=img;const context=canvas.getContext("2d");if(context){context.drawImage(img,0,0,canvas.width,canvas.height);try{const d=context.getImageData(0,0,canvas.width,canvas.height).data;let clear=false,opaque=false;for(let i=3;i<d.length;i+=4){if(d[i]===0)clear=true;if(d[i]===255)opaque=true;}alphaAvailable=clear&&opaque;useAlpha=alphaAvailable;}catch{alphaAvailable=false;}}update();};
       img.onerror=()=>{if(maskSource===source)count.textContent="Foto tidak dapat dibuka.";};
       img.src="data:"+source.mimeType+";base64,"+source.base64;
@@ -554,7 +565,7 @@ export async function mount({root,ai,version,revision="",signal}){
     const actions=el("div",null,"actions");actions.append(run,retry);form.append(actions);output.append(el("h2","Hasil kerja"),el("p","Hasil akan muncul di sini setelah pemrosesan selesai.","empty result-placeholder"));layout.append(form,output);view.append(layout);refresh();
     async function process(){
       if(active||loading||visionBusy||run.disabled||slots.some(x=>!x))return;
-      let phase="Persiapan";closeConfirmation();active=true;retry.hidden=true;result=null;output.replaceChildren(el("p","Memproses…","empty"));status.textContent=localSharpen||precision?"Memproses foto…":"Mengirim satu permintaan AI…";refresh();
+      let phase="Persiapan";const startedAt=performance.now();closeConfirmation();active=true;retry.hidden=true;result=null;resultContext=null;if(pendingReview?.state()==="pending")pendingReview.reject();pendingReview=null;output.replaceChildren(el("p","Memproses…","empty"));status.textContent=localSharpen||precision?"Memproses foto…":"Mengirim satu permintaan AI…";refresh();
       try{
         let res;
         const route=processingRoute(f,precision,{...values,transparent});
@@ -567,17 +578,18 @@ export async function mount({root,ai,version,revision="",signal}){
         if(disposed||signal?.aborted||epoch!==viewEpoch)return;
         verified={...verified,quality:assessOutput(f,precision?{...values,ratio:"auto"}:values,verified,slots)};
         const jobSources=[...slots], parents=jobSources.filter(x=>x.id).map(x=>x.id);
+        resultContext=captureResultContext(values,jobSources,contextMode());
         const adjust=()=>{if(active)return;showPane("input");const target=[...form.querySelectorAll("input:not([type=file]),select,textarea")].find(x=>x.offsetParent!==null&&!x.disabled);if(target){target.scrollIntoView({block:"nearest"});target.focus({preventScroll:true});}status.textContent="Sesuaikan pengaturan sebelum memproses ulang.";};
         const finish=accepted=>{
           result=store.add(accepted,f.id,parents);resultCard(result,output);
           if(jobSources.length){const compare=el("details",null,"quality-panel");compare.append(el("summary","Bandingkan foto sumber"));jobSources.forEach((source,i)=>{compare.append(el("small",f.slots[i]),image(source));});output.append(compare);}
           output.append(button("Sesuaikan & buat ulang",adjust));
-          status.textContent=(verified.quality.checks.some(c=>c.state==="warn")?"Perlu diperiksa · ":"Selesai · ")+(res.elapsedMs/1000).toFixed(1)+" detik";
+          status.textContent=(verified.quality.checks.some(c=>c.state==="warn")?"Perlu diperiksa":"Selesai")+elapsedLabel(Number.isFinite(res.elapsedMs)?res.elapsedMs:performance.now()-startedAt);
           ready.textContent=accepted.processing==="text-overlay"?"Desain selesai":accepted.processing?"Pemrosesan foto selesai":"Mesin AI · permintaan terakhir berhasil";renderNavigation();
         };
         showPane("output");if(compact.matches)tabs.scrollIntoView({block:"start"});
         if(needsReferenceReview(f)){
-          const review=createReferenceReview(f,verified,jobSources);
+          const review=createReferenceReview(f,verified,jobSources);pendingReview=review;
           output.replaceChildren(el("h2","Periksa hasil"),el("p","Pastikan subjek, wajah (jika ada), dan detail asli tetap sesuai. Hasil belum disimpan."));
           const comparison=el("div",null,"reference-compare");
           const original=el("figure");original.append(el("figcaption",jobSources[0].resized?"Foto kerja (diperkecil)":"Foto asli"),image(jobSources[0]));
@@ -585,11 +597,15 @@ export async function mount({root,ai,version,revision="",signal}){
           if(verified.processing==="precision")output.append(el("small","Periksa apakah seluruh objek asli tetap terlihat, termasuk wajah, rambut dan pakaian. Jika bagian hilang, pilih Tidak sesuai."));
           if(jobSources.some(s=>s.resized))output.append(el("small","Pemeriksaan piksel berlaku pada resolusi foto kerja, bukan resolusi asli perangkat."));
           if(jobSources.length>1){const reference=el("details",null,"quality-panel");reference.append(el("summary","Referensi tambahan"));jobSources.slice(1).forEach((s,i)=>reference.append(el("small",f.slots[i+1]),image(s)));output.append(reference);}
+          const criteria=el("section",null,"quality-panel");criteria.append(el("strong","Periksa sesuai tujuan alat"));
+          for(const criterion of verified.quality.review)criteria.append(el("p","• "+criterion));
+          criteria.append(el("small","Pemeriksaan ini dilakukan oleh Anda, bukan verifikasi otomatis AI."));
+          output.append(criteria);
           const warnings=verified.quality.checks.filter(c=>c.state==="warn");
           for(const warning of warnings)output.append(el("small",warning.label,"quality-warn"));
           const actions=el("div",null,"actions");
-          actions.append(button("Sesuai, gunakan",()=>{if(active||epoch!==viewEpoch||review.state()!=="pending")return;try{finish(review.accept());}catch(e){output.replaceChildren(el("p",friendlyError(e)));}},"primary"),
-          button("Tidak sesuai",()=>{if(active||epoch!==viewEpoch||review.state()!=="pending")return;review.reject();result=null;output.replaceChildren(el("h2","Hasil ditolak"),el("p","Foto sumber tetap utuh. Hasil tidak disimpan atau dipakai ulang."),button(precision?"Perbaiki objek":"Kembali ke pengaturan",()=>{adjust();if(precision)correction.scrollIntoView({block:"nearest"});}));status.textContent="Hasil ditolak oleh pengguna.";if(precision){advanced.open=true;correction.open=true;drawMask();}ready.textContent="Hasil tidak disetujui";}));
+          actions.append(button("Sesuai, gunakan",()=>{if(active||epoch!==viewEpoch||review.state()!=="pending")return;if(!sameResultContext(resultContext,values,slots,contextMode())){invalidateChangedResult();return;}try{finish(review.accept());pendingReview=null;}catch(e){output.replaceChildren(el("p",friendlyError(e)));}},"primary"),
+          button("Tidak sesuai",()=>{if(active||epoch!==viewEpoch||review.state()!=="pending")return;review.reject();pendingReview=null;resultContext=null;result=null;output.replaceChildren(el("h2","Hasil ditolak"),el("p","Foto sumber tetap utuh. Hasil tidak disimpan atau dipakai ulang."),button(precision?"Perbaiki objek":"Kembali ke pengaturan",()=>{adjust();if(precision)correction.scrollIntoView({block:"nearest"});}));status.textContent="Hasil ditolak oleh pengguna.";if(precision){advanced.open=true;correction.open=true;drawMask();}ready.textContent="Hasil tidak disetujui";}));
           output.append(actions);status.textContent="Menunggu pemeriksaan hasil.";ready.textContent="Periksa hasil";
         }else finish(verified);
       }catch(e){const message=friendlyError(e);const code=String(e?.message||"");console.warn("LINGGAU_PROCESS_FAILED",phase,/^[A-Z][A-Z0-9_]{2,79}$/.test(code)?code:"UNEXPECTED_ERROR");output.replaceChildren(el("p",phase+": "+message,"empty"));status.textContent=phase+": "+message;ready.textContent="Proses belum berhasil";retry.hidden=false;showPane("input");}

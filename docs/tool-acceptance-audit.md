@@ -57,7 +57,13 @@ All rows NOT RUN for revision 4265d8c unless owner evidence is recorded. Use non
 | 39 | comic-strip — Komik Strip 4 Panel | text-to-image | Check requested subject, composition, ratio and export | NOT RUN |
 | 40 | creative-writing — Lirik, Puisi, Pantun & Cerita | text-to-text | Complete output, factual accuracy and requested structure | NOT RUN |
 | 41 | roi-calculator — Kalkulator ROI Iklan | Local | Known inputs and exact output; zero network AI calls | NOT RUN |
-| 42 | Asisten AI (separate from catalog) | text-to-text | First send, follow-up, failure, new chat, scroll and copy | NOT RUN |
+| 42 | hpp-calculator — Kalkulator HPP, Margin & BEP | Local | Exact cost, yield, margin and BEP; no AI | NOT RUN |
+| 43 | business-sop — Generator SOP & Checklist Usaha | text-to-text | Opening/closing, task roles, sanitation and explicit owner review | NOT RUN |
+| 44 | wa-promo-copy — Copywriting Promo WhatsApp | text-to-text | Three distinct messages, correct offer facts, no invented urgency | NOT RUN |
+| 45 | address-label — Smart Address Parser & Label Pengiriman | Local | Unassigned lines, edits, confirmation, download and physical 58mm/A6 print | NOT RUN |
+| 46 | photo-promo — Poster Promo Foto & Copywriting WA | Local PNG + optional text AI | Source fit, literal prices, both ratios, three factual messages, asset chaining | NOT RUN |
+| 47 | qris-poster — Poster QRIS Meja | Local | Source pixel equality, user scan, recipient verification and A5/A6 print | NOT RUN |
+| — | Asisten AI (separate from catalog) | text-to-text | First send, follow-up, failure, new chat, scroll and copy | NOT RUN |
 
 Status vocabulary: NOT RUN, PASS, FAIL, BLOCKED (permission/quota/network), PARTIAL (output requires correction). Live evidence may differ by account/device. CI does not replace real test.
 
@@ -85,3 +91,6 @@ photo-promo adds a 46th workspace (42 registry AI, 3 local, 1 hybrid). Local PNG
 
 ## 30 November 2026 — local QRIS tabletop poster
 qris-poster adds a 47th workspace (42 registry, 4 local, 1 hybrid). Accepts an existing user-supplied merchant image only; A5/A6 PNG, native source rectangle, opaque only, decoded PNG export pixel equality required. No QR generation, decoder, payment, network, AI or asset-session retention. User must confirm source ownership and manually scan preview/check recipient before download, then scan printed output before use. Not merchant or QRIS validity verification. Synthetic fixture only, real QRIS scan, printer and Gemini download UAT remain NOT RUN. No pointer changes.
+
+## 30 November 2026 — quality-first audit (Doc 07 §9, §10.5, §12.2)
+Inventory reconciled: 42 registry entries (including local sharpen route), plus five dedicated local/hybrid workspaces, 47 catalog entries; Assistant separate. Individual acceptance rows now include all additions, not live PASS. Confirmed baseline 940d737 run 46331139360: 318 unit PASS, mobile 47, CDN/Pages PASS, full-product-quality FAIL. Existing parameter-by-parameter semantic/preset checks and mock transport tests already cover every registry feature. Found stale active results after source/parameter/mask edits; bind result context to field values, ordered source object references and mode/mask revision, reject pending review on change, retain previously saved history. Present feature-specific manual review before acceptance and in results, fix missing local elapsed time. No changes to segmentation thresholds, no provider call or publication. Real UAT still required. Favorite navigation, broader per-feature actual outputs and holdout segmentation remain open; no feature readiness claim.
