@@ -35,9 +35,14 @@ export function parseAddress(source){
     const safeLoose=key==="phone"?validPhone(value):key==="postal"?/^\d{5}$/.test(value):key==="address"?addressLine.test(value):key==="name"&&["atas nama","a.n.","a/n"].includes(normalize(m[1]));
     if(explicit||safeLoose){
      if(key==="sender"){section="sender";set(key,value,original);continue;}
-     if(key==="name")section="recipient";
-     if(key==="address"){section="recipient";set(key,value,original);continue;}
-     if(section==="sender"&&["phone","postal"].includes(key)){unassigned.push(original);warnings.push("Data setelah pengirim perlu dipastikan milik penerima.");continue;}
+     // A generic label following sender context might describe the sender.
+     // Only an explicit recipient marker reopens recipient context.
+     if(section==="sender"){
+      const label=normalize(m[1]);
+      const recipientMarker=key==="name"&&["nama penerima","penerima","recipient"].includes(label)||key==="address"&&label==="alamat pengiriman";
+      if(!recipientMarker){unassigned.push(original);warnings.push("Data setelah pengirim perlu dipastikan milik penerima.");continue;}
+      section="recipient";
+     }
      set(key,value,original);continue;
     }
    }
