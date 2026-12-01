@@ -171,3 +171,6 @@ Candidate-only adaptive seed constrained by independent confident saliency neigh
 
 ## 1 December 2026 — Batch 04 discovery and diagnostic scope
 Favorites only store known tool IDs with safe session fallback, shared catalog/sidebar discovery, no additional mobile rail destination. Separate method diagnostics compare existing model outputs on development samples without annotation routing; diagnostic completion is not a quality gate, neither existing gate modified. CI and real Canvas UAT required. No publication.
+
+## 1 December 2026 — Batch 05 professional craft
+Actual hybrid visual route now maps format and style semantics; fixed local typography panel stays separate. Two-reference roles clarified. SOP, ad script and WA explicit price structure checks strengthened; no claims of independent factual/food safety validation, no extra inference. All gates and source protections unchanged; actual output UAT remains necessary.

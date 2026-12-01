@@ -557,10 +557,10 @@ export async function mount({root,ai,version,revision="",signal}){
     form.append(el("h2","2. Pilih konsep","section-heading"));
     if(precisionSupported)form.append(modeArea,precisionPanel);
     if(localSharpen)form.append(el("small","Detail foto diperjelas tanpa menggambar ulang wajah atau objek."));
-    if(["poster","thumbnail"].includes(f.id))form.append(el("small","AI membuat visual; judul dan CTA ditulis langsung dari isian Anda. Periksa visual sebelum digunakan."));
+    if(["poster","thumbnail"].includes(f.id))form.append(el("small","AI membuat visual sesuai konsep dan palet; judul dan CTA ditulis lokal dengan panel kontras tetap. Periksa visual sebelum digunakan."));
     const presets=validatePresets(f), presetLabel=el("label","Konsep siap pakai");presetLabel.htmlFor="studio-preset";
     const presetPicker=el("select");presetPicker.id="studio-preset";presetPicker.setAttribute("aria-label","Preset kerja");
-    const manual=el("option","Pengaturan standar");manual.value="";presetPicker.append(manual);
+    const manual=el("option","Pilih konsep (opsional)");manual.value="";presetPicker.append(manual);
     presets.forEach((p,i)=>{const op=el("option",p.label);op.value=String(i);presetPicker.append(op);});
     presetPicker.addEventListener("change",()=>{if(active||!presetPicker.value)return;Object.assign(values,applyPreset(f,values,Number(presetPicker.value)));for(const [id,items] of radios)for(const radio of items)radio.checked=values[id]===radio.value;refresh();});
     const presetGroup=el("div");presetGroup.append(presetLabel,presetPicker);form.append(presetGroup,mainArea);inputs.push(presetPicker);fieldGroups.set("presets",presetGroup);
