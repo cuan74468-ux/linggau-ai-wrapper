@@ -168,3 +168,6 @@ Batch 01 full quality 0/3 and reserved 2/5, all five reserved images exported; p
 
 ## 1 December 2026 — Batch 03 adaptive seed and address
 Candidate-only adaptive seed constrained by independent confident saliency neighborhood, unchanged agreement and gate; benchmark logs seed method and no annotation routing. Local address parsing extended for chat shorthand and explicit separators while retaining ambiguity and sender-context safeguards. No actual customer data used. CI and real UAT pending; no pointer change.
+
+## 1 December 2026 — Batch 04 discovery and diagnostic scope
+Favorites only store known tool IDs with safe session fallback, shared catalog/sidebar discovery, no additional mobile rail destination. Separate method diagnostics compare existing model outputs on development samples without annotation routing; diagnostic completion is not a quality gate, neither existing gate modified. CI and real Canvas UAT required. No publication.

@@ -450,3 +450,17 @@
 #studio .simple-recovery small{margin:0 0 8px;color:var(--muted)}
 #studio .manual-contour{border-top:1px solid var(--line);padding-top:10px;margin-top:8px}
 #studio .manual-contour button{margin:5px 5px 0 0}
+
+/* Favorite controls are siblings of tool buttons, never nested buttons. */
+#studio .catalog-entry{position:relative;min-width:0;display:flex;align-items:stretch}
+#studio .catalog-entry .category-tool{width:100%;padding-top:44px;overflow-wrap:anywhere;min-height:128px}
+#studio .favorite-toggle{width:44px;height:44px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;color:var(--muted);font-size:24px;line-height:1;padding:0;box-shadow:none;border-radius:9px}
+#studio .favorite-toggle[aria-pressed=true]{color:var(--accent)}
+#studio .catalog-entry>.favorite-toggle{position:absolute;right:5px;top:3px}
+#studio .category-tool .tool-mode{font-size:11px;color:var(--muted);font-weight:600}
+#studio .favorite-filter{min-height:44px;padding:8px 14px;border-radius:999px;background:var(--paper);border:1px solid var(--control-line);box-shadow:none}
+#studio .favorite-filter[aria-pressed=true]{background:var(--selected);color:var(--accent);border-color:var(--accent)}
+#studio .favorite-note{display:block;margin:6px 0;color:var(--muted)}
+#studio .tool-heading{position:relative;padding-right:48px}
+#studio .tool-heading>.workspace-favorite{position:absolute;right:0;top:0}
+@media(max-width:700px){#studio .category-filter{min-height:44px}#studio .catalog-entry .category-tool{padding:44px 10px 12px;min-height:135px}#studio .category-tool .tool-mode{font-size:11px}}

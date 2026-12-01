@@ -1,6 +1,7 @@
 import { findFeatures, getFeature, CATEGORIES } from "./core/feature-registry.js";
 import { createAIClient, friendlyError } from "./core/ai-client.js";
 import { createAssetStore } from "./core/assets.js";
+import {createFavorites,searchTokens} from "./core/favorites.js";
 import { readImage, decodeImage, prepareWorkingPhoto } from "./core/images.js";
 import {assessOutput} from "./core/quality.js";
 import {captureResultContext,sameResultContext,elapsedLabel} from "./core/result-context.js";
@@ -77,7 +78,7 @@ export async function mount({root,ai,version,revision="",signal}){
   let active=false, disposed=false, viewEpoch=0, current=null, slots=[], result=null, page="home",activeCategory="all";
   const tell=t=>{global.textContent=t;global.hidden=!t;};
   const compact=window.matchMedia("(max-width: 700px)");
-  function setNav(){for(const b of studio.querySelectorAll(".nav button, .nav input, .mobile-bar button"))b.disabled=active;}
+  function setNav(){for(const b of studio.querySelectorAll(".nav button, .nav input, .mobile-bar button, .workspace-favorite"))b.disabled=active;}
   function change(fn){if(active||disposed)return;closeConfirmation();++viewEpoch;tell("");fn();renderNavigation();view.focus({preventScroll:true});view.scrollIntoView({block:"start"});if(compact.matches){const selected=mobileRail.querySelector("[aria-current=page]");if(selected){const r=mobileRail.getBoundingClientRect(),s=selected.getBoundingClientRect();if(s.left<r.left||s.right>r.right)mobileRail.scrollLeft+=s.left-r.left-(r.width-s.width)/2;}}}
   const home=button("Asisten AI",()=>change(chatHome),"nav-main");
   const recent=button("Aset sesi",()=>change(history),"nav-main");
@@ -89,11 +90,21 @@ export async function mount({root,ai,version,revision="",signal}){
     const cancel=button("Batal",closeConfirmation),yes=button(label,()=>{if(active||disposed){closeConfirmation();return;}closeConfirmation();action();},"primary");
     const actions=el("div",null,"actions");actions.append(cancel,yes);panel.append(el("p",message),actions);confirmation=panel;studio.prepend(panel);cancel.focus();
   }
-  const clear=button("Bersihkan sesi",()=>confirmAction("Hapus semua hasil dan percakapan sesi ini? Foto di perangkat tidak ikut terhapus.","Hapus sesi",()=>change(()=>{store.clear();conversation.clear();slots=[];result=null;current=null;chatHome();tell("Sesi dibersihkan.");})),"nav-main");
+  const clear=button("Bersihkan sesi",()=>confirmAction("Hapus semua hasil dan percakapan sesi ini? Foto di perangkat dan favorit tidak ikut terhapus.","Hapus sesi",()=>change(()=>{store.clear();conversation.clear();slots=[];result=null;current=null;chatHome();tell("Sesi dibersihkan.");})),"nav-main");
   const sideSearch=el("input");sideSearch.type="search";sideSearch.placeholder="Cari alat AI…";sideSearch.setAttribute("aria-label","Cari alat di sidebar");
   const groups=el("div",null,"nav-groups");
   const opened=new Set([CATEGORIES[0]]);
-  nav.append(el("small","RUANG KERJA","nav-section-label"),home,recent,sideSearch,el("small","KATEGORI ALAT","nav-section-label"),groups,clear);
+  const dedicated=[[ROI_TOOL,matchesRoi,roiWorkspace,"Lokal"],[HPP_TOOL,matchesHpp,hppWorkspace,"Lokal"],[ADDRESS_TOOL,matchesAddress,addressWorkspace,"Lokal"],[PROMO_TOOL,matchesPromo,promoWorkspace,"Poster lokal · teks AI opsional"],[QRIS_TOOL,matchesQris,qrisWorkspace,"Lokal"]];
+  const registry=findFeatures(),allTools=[...registry.map(f=>({feature:f,open:()=>workspace(f),matches:q=>findFeatures(q).some(x=>x.id===f.id),mode:f.id==="sharpen"?"Lokal":f.engine==="text-to-text"?"Teks AI":f.engine==="text-to-image"?"Gambar AI":supportsPrecision(f.id)?"Foto lokal / AI":"Foto AI"})),...dedicated.map(([feature,matches,open,mode])=>({feature,matches,open,mode}))];
+  let preferenceStorage;try{preferenceStorage=window.localStorage;}catch{}
+  const favorites=createFavorites(allTools.map(t=>t.feature.id),preferenceStorage);
+  const filteredTools=(query,cat="all",only=false)=>allTools.filter(t=>(cat==="all"||t.feature.category===cat)&&(!only||favorites.has(t.feature.id))&&searchTokens(query).every(q=>t.matches(q)||t.feature.category.toLocaleLowerCase("id").includes(q)||t.mode.toLocaleLowerCase("id").includes(q)));
+  const favoriteNav=button("Favorit",()=>change(()=>categoryView("all","",true)),"nav-main");
+  function favoriteButton(f,after){const b=button("",()=>{if(active||disposed)return;favorites.toggle(f.id);syncFavoriteButton(b,f);after?.();},"favorite-toggle");b.dataset.favorite=f.id;syncFavoriteButton(b,f);return b;}
+  function syncFavoriteButton(b,f){const yes=favorites.has(f.id);b.textContent=yes?"★":"☆";b.setAttribute("aria-pressed",String(yes));b.setAttribute("aria-label",(yes?"Hapus dari favorit: ":"Tambahkan ke favorit: ")+f.title);b.title=yes?"Hapus dari favorit":"Tambahkan ke favorit";}
+  function syncFavoriteNav(){favoriteNav.textContent="Favorit ("+favorites.list().length+")";favoriteNav.setAttribute("aria-current",page==="category"&&catalogFavorites?"page":"false");}
+  let catalogFavorites=false;
+  nav.append(el("small","RUANG KERJA","nav-section-label"),home,recent,favoriteNav,sideSearch,el("small","KATEGORI ALAT","nav-section-label"),groups,clear);
   const mobileButtons=new Map();
   const categoryNames=["Foto","Editor","Desain","Bisnis","Edukasi","Media","Kreatif"];
   function mobileItem(id,label,full,action){
@@ -105,14 +116,29 @@ export async function mount({root,ai,version,revision="",signal}){
   mobileItem("home","Asisten","Asisten AI",chatHome);
   mobileItem("search","Alat","Cari alat",()=>categoryView("all"));
   mobileItem("history","Hasil","Aset sesi",history);
-  function categoryView(cat){
-    page="category";current=null;slots=[];result=null;activeCategory=cat;
-    const head=el("div",null,"catalog-heading"),h=el("h1",cat==="all"?"Alat kerja":cat),search=el("input");search.type="search";search.placeholder="Cari alat, misalnya foto produk atau HPP…";search.setAttribute("aria-label","Cari alat");
+  function categoryView(cat,query="",only=false){
+    page="category";current=null;slots=[];result=null;activeCategory=cat;catalogFavorites=only;
+    const head=el("div",null,"catalog-heading"),h=el("h1",cat==="all"?"Alat kerja":cat),search=el("input");search.type="search";search.placeholder="Cari alat, misalnya foto produk atau HPP…";search.setAttribute("aria-label","Cari alat");search.value=query;
     head.append(el("small","LINGGAU AI STUDIO","eyebrow"),h,el("p","Pilih alat sesuai pekerjaan Anda. Alat AI mengikuti akses dan kuota akun Google; perhitungan lokal tidak memakai AI."));
     const filters=el("div",null,"catalog-filters");filters.setAttribute("role","group");filters.setAttribute("aria-label","Kategori alat");
-    for(const [key,label] of [["all","Semua"],...CATEGORIES.map((c,i)=>[c,categoryNames[i]||c])]){const chip=button(label,()=>change(()=>categoryView(key)),"category-filter");chip.dataset.category=key;chip.setAttribute("aria-label",key==="all"?"Semua kategori":key);chip.setAttribute("aria-pressed",String(key===cat));filters.append(chip);}
-    const items=el("div",null,"category-tools"),count=el("p","","catalog-count");count.setAttribute("role","status");const library=el("a","Butuh template HPP, SOP, dan buku saku gratis? Buka Pustaka Digital");library.href="https://cuan74468-ux.github.io/buku-pintar-vibe-coder/";library.target="_blank";library.rel="noopener noreferrer";view.replaceChildren(head,search,filters,count,items,library);
-    const draw=()=>{items.replaceChildren();const matches=findFeatures(search.value,cat);for(const f of matches){const card=button("",()=>change(()=>workspace(f)),"category-tool");card.dataset.tool=f.id;card.append(el("strong",f.title),el("small",f.description));items.append(card);}if(matchesRoi(search.value,cat)){const card=button("",()=>change(roiWorkspace),"category-tool");card.dataset.tool=ROI_TOOL.id;card.append(el("strong",ROI_TOOL.title),el("small",ROI_TOOL.description+" · Lokal"));items.append(card);}if(matchesHpp(search.value,cat)){const card=button("",()=>change(hppWorkspace),"category-tool");card.dataset.tool=HPP_TOOL.id;card.append(el("strong",HPP_TOOL.title),el("small",HPP_TOOL.description+" · Lokal"));items.append(card);}if(matchesAddress(search.value,cat)){const card=button("",()=>change(addressWorkspace),"category-tool");card.dataset.tool=ADDRESS_TOOL.id;card.append(el("strong",ADDRESS_TOOL.title),el("small",ADDRESS_TOOL.description+" · Lokal"));items.append(card);}if(matchesPromo(search.value,cat)){const card=button("",()=>change(promoWorkspace),"category-tool");card.dataset.tool=PROMO_TOOL.id;card.append(el("strong",PROMO_TOOL.title),el("small",PROMO_TOOL.description+" · Poster lokal, teks AI opsional"));items.append(card);}if(matchesQris(search.value,cat)){const card=button("",()=>change(qrisWorkspace),"category-tool");card.dataset.tool=QRIS_TOOL.id;card.append(el("strong",QRIS_TOOL.title),el("small",QRIS_TOOL.description+" · Lokal"));items.append(card);}count.textContent=items.children.length+" alat ditemukan";if(!items.children.length)items.append(el("p","Alat tidak ditemukan. Coba kata kunci lain.","empty"));};
+    for(const [key,label] of [["all","Semua"],...CATEGORIES.map((c,i)=>[c,categoryNames[i]||c])]){const chip=button(label,()=>change(()=>categoryView(key,search.value,catalogFavorites)),"category-filter");chip.dataset.category=key;chip.setAttribute("aria-label",key==="all"?"Semua kategori":key);chip.setAttribute("aria-pressed",String(key===cat));filters.append(chip);}
+    const favoriteFilter=button("☆ Favorit",()=>{catalogFavorites=!catalogFavorites;draw();},"favorite-filter");
+    const count=el("p","","catalog-count");count.setAttribute("role","status");const items=el("div",null,"category-tools");
+    const library=el("a","Butuh template HPP, SOP, dan buku saku gratis? Buka Pustaka Digital");library.href="https://cuan74468-ux.github.io/buku-pintar-vibe-coder/";library.target="_blank";library.rel="noopener noreferrer";
+    const note=el("small","","favorite-note");view.replaceChildren(head,search,filters,favoriteFilter,note,count,items,library);
+    const draw=()=>{
+      favoriteFilter.textContent=(catalogFavorites?"★":"☆")+" Favorit ("+favorites.list().length+")";favoriteFilter.setAttribute("aria-pressed",String(catalogFavorites));
+      note.textContent=favorites.durable?"Favorit disimpan pada browser ini.":"Favorit tersedia selama sesi ini.";
+      syncFavoriteNav();items.replaceChildren();
+      const tools=filteredTools(search.value,cat,catalogFavorites);
+      for(const t of tools){const f=t.feature,entry=el("div",null,"catalog-entry"),card=button("",()=>change(t.open),"category-tool");card.dataset.tool=f.id;
+       card.append(el("small",t.mode,"tool-mode"),el("strong",f.title),el("small",f.description));
+       const star=favoriteButton(f,()=>{draw();const restored=items.querySelector('[data-favorite="'+f.id+'"]');(restored||favoriteFilter).focus({preventScroll:true});});
+       entry.append(card,star);items.append(entry);
+      }
+      count.textContent=tools.length+" alat ditemukan";
+      if(!tools.length)items.append(el("p",catalogFavorites?"Belum ada favorit yang cocok. Matikan filter favorit atau pilih kategori lain.":"Alat tidak ditemukan. Coba kata kunci atau kategori lain.","empty"));
+    };
     search.addEventListener("input",draw);draw();
   }
   sideSearch.addEventListener("input",renderNavigation);
@@ -122,22 +148,19 @@ export async function mount({root,ai,version,revision="",signal}){
     recent.textContent="Aset sesi ("+store.list().length+")";
     for(const [id,b] of mobileButtons)b.setAttribute("aria-current",id===((page==="tool"||page==="category")?"search":page)?"page":"false");
     mobileButtons.get("history").querySelector(".mobile-label").textContent="Hasil ("+store.list().length+")";
+    syncFavoriteNav();
+    if(page==="tool"&&current){const heading=view.querySelector(".tool-heading");if(heading){let star=heading.querySelector(".favorite-toggle");if(!star){star=favoriteButton(current,()=>syncFavoriteNav());star.classList.add("workspace-favorite");heading.append(star);}else syncFavoriteButton(star,current);}}
     groups.replaceChildren();
-    const matches=findFeatures(sideSearch.value);
+    const matches=filteredTools(sideSearch.value);
     for(const cat of CATEGORIES){
-      const tools=matches.filter(f=>f.category===cat);const roi=matchesRoi(sideSearch.value,cat),hpp=matchesHpp(sideSearch.value,cat),address=matchesAddress(sideSearch.value,cat),promo=matchesPromo(sideSearch.value,cat),qris=matchesQris(sideSearch.value,cat);if(!tools.length&&!roi&&!hpp&&!address&&!promo&&!qris)continue;
-      const details=el("details",null,"nav-category");details.open=!!sideSearch.value.trim()||opened.has(cat)||tools.some(f=>f.id===current?.id)||(roi&&current?.id===ROI_TOOL.id)||(hpp&&current?.id===HPP_TOOL.id)||(address&&current?.id===ADDRESS_TOOL.id)||(promo&&current?.id===PROMO_TOOL.id)||(qris&&current?.id===QRIS_TOOL.id);
+      const tools=matches.filter(t=>t.feature.category===cat);if(!tools.length)continue;
+      const details=el("details",null,"nav-category");details.open=!!sideSearch.value.trim()||opened.has(cat)||tools.some(t=>t.feature.id===current?.id);
       const summary=el("summary",cat);details.append(summary);
       details.addEventListener("toggle",()=>{if(!sideSearch.value.trim()){if(details.open)opened.add(cat);else opened.delete(cat);}});
-      for(const f of tools){const item=button(f.title,()=>change(()=>workspace(f)),"nav-tool");item.setAttribute("aria-current",current?.id===f.id?"page":"false");details.append(item);}
-      if(roi){const item=button(ROI_TOOL.title,()=>change(roiWorkspace),"nav-tool");item.setAttribute("aria-current",current?.id===ROI_TOOL.id?"page":"false");details.append(item);}
-      if(hpp){const item=button(HPP_TOOL.title,()=>change(hppWorkspace),"nav-tool");item.setAttribute("aria-current",current?.id===HPP_TOOL.id?"page":"false");details.append(item);}
-      if(address){const item=button(ADDRESS_TOOL.title,()=>change(addressWorkspace),"nav-tool");item.setAttribute("aria-current",current?.id===ADDRESS_TOOL.id?"page":"false");details.append(item);}
-      if(promo){const item=button(PROMO_TOOL.title,()=>change(promoWorkspace),"nav-tool");item.setAttribute("aria-current",current?.id===PROMO_TOOL.id?"page":"false");details.append(item);}
-      if(qris){const item=button(QRIS_TOOL.title,()=>change(qrisWorkspace),"nav-tool");item.setAttribute("aria-current",current?.id===QRIS_TOOL.id?"page":"false");details.append(item);}
+      for(const t of tools){const item=button(t.feature.title,()=>change(t.open),"nav-tool");item.setAttribute("aria-current",current?.id===t.feature.id?"page":"false");details.append(item);}
       groups.append(details);
     }
-    if(!matches.length&&!matchesRoi(sideSearch.value)&&!matchesHpp(sideSearch.value)&&!matchesAddress(sideSearch.value)&&!matchesPromo(sideSearch.value)&&!matchesQris(sideSearch.value))groups.append(el("p","Alat tidak ditemukan.","empty"));
+    if(!matches.length)groups.append(el("p","Alat tidak ditemukan.","empty"));
     setNav();
   }
   function roiWorkspace(){

@@ -1,5 +1,7 @@
 <!doctype html><html lang="id"><meta charset="utf-8"><title>Product segmentation benchmark</title><style>body{margin:20px;font:14px system-ui;color:#222;background:white}h1{font-size:22px}section{margin:14px 0}h2{font-size:15px;margin:4px 0}.qa-row{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}figure{margin:0;border:1px solid #bbb;padding:6px}figcaption{font-size:12px;min-height:32px}canvas{display:block;width:100%;height:205px;object-fit:contain;background:#eee}p{font-size:12px}</style><body><h1>Product segmentation QA — public annotated samples</h1><p>Green = correctly retained; red = leaked background; blue = missed foreground. Oracle point is diagnostic only.</p><script type="module">
 import {segmentProduct} from "../../src/core/product-engine.js";
+import {segmentSalient} from "../../src/core/product-saliency.js";
+import {findObjectSeed} from "../../src/core/mask-refinement.js";
 import {openProductMatte} from "../../src/core/product-birefnet.js";
 import {interiorSeed} from "../../src/core/product-seed.js";
 import {segmentProductRegion} from "../../src/core/product-region.js";
@@ -17,8 +19,8 @@ function visualRow(id,source,truth){
  }
  return {auto:(m,s)=>paint(auto,m,s),oracle:(m,s)=>paint(oracle,m,s),reject:(kind,e)=>{(kind==="auto"?auto:oracle).caption.textContent+=" — refused: "+String(e.message).slice(0,80);}};
 }
-const params=new URLSearchParams(location.search),daily=params.has("daily"),holdout=params.has("holdout");
-const ids=daily?[]:holdout?[5,19,31,52,63]:[0,12,64];
+const params=new URLSearchParams(location.search),daily=params.has("daily"),holdout=params.has("holdout"),methods=params.has("methods");
+const ids=daily?[]:methods?[5,31,52,63]:holdout?[5,19,31,52,63]:[0,12,64];
 const notes=[];async function read(src){const i=new Image();i.src=src;await i.decode();return i;}
 function surface(w,h,img){const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(img,0,0,w,h);return c;}
 function metrics(mask,gt,w,h){if(mask.width!==w||mask.height!==h)throw Error("geometry mismatch");let fg=0,bg=0,miss=0,leak=0,inter=0,union=0;for(let i=0;i<w*h;i++){const a=mask.alpha[i]>=128,t=gt[i*4]>=128;if(t){fg++;if(!a)miss++;}else{bg++;if(a)leak++;}if(t&&a)inter++;if(t||a)union++;}if(!fg||!bg)throw Error("invalid reference");return {iou:inter/union,miss:miss/fg,leak:leak/bg};}
@@ -33,6 +35,14 @@ try{
   const referenceAlpha=new Uint8ClampedArray(w*h);let fg=0,transparent=0,channelMismatch=0;
   for(let i=0;i<w*h;i++){referenceAlpha[i]=g[4*i]>=128?255:0;if(referenceAlpha[i])fg++;if(g[4*i+3]<255)transparent++;if(g[4*i]!==g[4*i+1]||g[4*i]!==g[4*i+2])channelMismatch++;}
   notes.push("row "+id+" reference "+JSON.stringify({w,h,foreground:fg/(w*h),transparent,channelMismatch}));
+  if(methods){
+   const t=performance.now();let prior;
+   try{prior=await segmentSalient(c);notes.push("METHOD row "+id+" saliency-only "+JSON.stringify(metrics(prior,g,w,h))+" ms="+Math.round(performance.now()-t));}catch(e){notes.push("METHOD row "+id+" saliency rejected "+e.message);continue;}
+   const rgb=c.getContext("2d").getImageData(0,0,w,h).data;
+   for(const [label,getPoint] of [["semantic-point",()=>interiorSeed(prior)],["contrast-point",()=>findObjectSeed(rgb,w,h)]]){
+    const t=performance.now();try{const point=getPoint();if(!point){notes.push("METHOD row "+id+" "+label+" unavailable");continue;}const m=await segmentProduct(c,{point}),score=metrics(m,g,w,h);let a=0,b=0,intersection=0;for(let i=0;i<m.alpha.length;i++){const x=prior.alpha[i]>=128,y=m.alpha[i]>=128;if(x)a++;if(y)b++;if(x&&y)intersection++;}notes.push("METHOD row "+id+" "+label+" "+JSON.stringify(score)+" priorIoU="+(intersection/(a+b-intersection)).toFixed(4)+" ms="+Math.round(performance.now()-t));}catch(e){notes.push("METHOD row "+id+" "+label+" rejected "+e.message);}
+   }continue;
+  }
   const started=performance.now();
   try{
    const m=await segmentProduct(c);auto++;
@@ -58,7 +68,7 @@ try{
    notes.push("row "+id+" annotation-region "+JSON.stringify(s));
   }catch(e){notes.push("row "+id+" annotation-region rejected "+e.message);}
  }
- if(holdout){window.__smoke={ok:passed===ids.length,detail:"RESERVED SAMPLE GATE (not daily/default mode): "+notes.join("; ")+"; automatic="+auto+"/"+ids.length+"; exported="+completed+"/"+ids.length+"; threshold="+passed+"/"+ids.length};}else{
+ if(methods){window.__smoke={ok:true,detail:"METHOD DIAGNOSTICS ONLY; no automatic quality pass or export claim. "+notes.join("; ") };}else if(holdout){window.__smoke={ok:passed===ids.length,detail:"RESERVED SAMPLE GATE (not daily/default mode): "+notes.join("; ")+"; automatic="+auto+"/"+ids.length+"; exported="+completed+"/"+ids.length+"; threshold="+passed+"/"+ids.length};}else{
  // Separate exact-reference, off-center packaging exercise. Uses a drawn label,
  // not an AI reconstruction, and actual MagicTouch, not a mock.
  for(const left of [30,300]){

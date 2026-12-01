@@ -66,7 +66,17 @@ async function run(){
  assert(document.querySelector(".chat-status").textContent.includes("Batas pemakaian"),"failure visible");
  btn(document,"＋ Chat baru").click();btn(document.querySelector(".session-confirm"),"Mulai chat baru").click();
  assert(!document.querySelector(".chat-intro").hidden&&document.querySelector(".chat-messages").hidden,"new chat restores welcome");
- btn(document,"Jelajahi alat kerja").click();assert(document.querySelectorAll(".category-filter").length===8,"all seven categories plus all filter");assert(document.querySelectorAll(".category-tool").length===47,"all tools reachable from welcome");nav.querySelector('[aria-label="Asisten AI"]').click();
+ btn(document,"Jelajahi alat kerja").click();assert(document.querySelectorAll(".category-filter").length===8,"all seven categories plus all filter");assert(document.querySelectorAll(".category-tool").length===47,"all tools reachable from welcome");
+ const favoritePhoto=document.querySelector('[data-favorite="product-photo"]');assert(favoritePhoto&&favoritePhoto.getBoundingClientRect().width>=44&&favoritePhoto.getBoundingClientRect().height>=44,"favorite accessible touch target");
+ favoritePhoto.click();assert(document.querySelector('[data-favorite="product-photo"]').getAttribute("aria-pressed")==="true"&&document.querySelectorAll(".category-tool").length===47,"favorite does not open or hide tool");
+ const hppStar=document.querySelector('[data-favorite="hpp-calculator"]');hppStar.click();document.querySelector(".favorite-filter").click();assert(document.querySelectorAll(".category-tool").length===2,"favorites filter covers registry and local tools");
+ const favoriteSearch=document.querySelector('input[aria-label="Cari alat"]');favoriteSearch.value="HPP   margin";favoriteSearch.dispatchEvent(new Event("input",{bubbles:true}));assert(document.querySelectorAll(".category-tool").length===1&&document.querySelector('[data-tool="hpp-calculator"]'),"multiword favorite search");
+ document.querySelector('[data-category="Copywriting, Strategi & Bisnis"]').click();assert(document.querySelector('input[aria-label="Cari alat"]').value==="HPP   margin"&&document.querySelector(".favorite-filter").getAttribute("aria-pressed")==="true","category change preserves query and favorites");
+ document.querySelector('[data-tool="hpp-calculator"]').click();const wsStar=document.querySelector(".workspace-favorite");assert(wsStar&&wsStar.getAttribute("aria-pressed")==="true","workspace favorite reflects catalog");
+ wsStar.click();assert(wsStar.getAttribute("aria-pressed")==="false"&&document.querySelector("#hpp-price"),"workspace favorite toggle keeps form mounted");
+ nav.querySelector('[aria-label="Cari alat"]').click();document.querySelector(".favorite-filter").click();assert(document.querySelectorAll(".category-tool").length===1,"workspace removal reflected in catalog");
+ document.querySelector('[data-favorite="product-photo"]').click();assert(document.querySelectorAll(".category-tool").length===0&&document.querySelector(".category-tools .empty"),"favorite empty state");
+ assert(calls===0&&chatCalls===2,"catalog and favorite actions make no AI calls");nav.querySelector('[aria-label="Asisten AI"]').click();
  const openTool=(category,id)=>{nav.querySelector('[aria-label="Cari alat"]').click();const cat=[...document.querySelectorAll(".category-filter")].find(b=>b.dataset.category===category);assert(cat,"category "+category);cat.click();assert(document.querySelector(".category-filter[aria-pressed=true]").dataset.category===category,"active filter");const tool=document.querySelector('[data-tool="'+id+'"]');assert(tool,"tool "+id);tool.click();};
  openTool("Editor & Manipulasi Visual","background");
  const input=document.querySelector("#photo-0");

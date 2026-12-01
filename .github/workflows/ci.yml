@@ -68,6 +68,26 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  product-method-diagnostics:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/daily-preview-candidate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare existing local methods on development samples (diagnostic only)
+        run: node --experimental-default-type=module tests/browser/run.mjs --product-methods
+      - name: Preserve diagnostic metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: product-method-diagnostics
+          path: qa-artifacts/product-metrics.txt
+          if-no-files-found: ignore
+          retention-days: 3
+
   immutable-cdn:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/loader-hardening' || github.ref == 'refs/heads/daily-preview-candidate')
     # Independent diagnostic; a failed product gate still fails Studio CI.
