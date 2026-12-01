@@ -40,7 +40,7 @@ try{
    const result=await composeCutout(await prepareCutout({mimeType:"image/png",base64:c.toDataURL("image/png").split(",")[1]},[],false,m),backdropPlan({background:"Putih bersih"}));
    if(!result.pixelVerified)throw Error("protected PNG verification");
    completed++;if(score.iou>=.9&&score.miss<=.05&&score.leak<=.05)passed++;
-   notes.push("row "+id+" automatic "+JSON.stringify(score)+" protected="+result.protectedPixels+" engine="+m.engine+" totalMs="+Math.round(performance.now()-started));
+   notes.push("row "+id+" automatic "+JSON.stringify(score)+" protected="+result.protectedPixels+" engine="+m.engine+" seed="+(m.seedMethod||"flat")+" totalMs="+Math.round(performance.now()-started));
   }catch(e){visual.reject("auto",e);notes.push("row "+id+" auto rejected "+e.message+" elapsedMs="+Math.round(performance.now()-started));}
   if(holdout)continue; // No annotation-assisted routing or tuning on the reserved sample IDs.
   // Oracle point uses annotation solely to diagnose object selection vs extraction.

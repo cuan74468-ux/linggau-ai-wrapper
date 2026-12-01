@@ -165,3 +165,6 @@ Session 25 run 45918910086: test and immutable-cdn jobs SUCCESS; full product qu
 
 ## 1 December 2026 — Batch 02 selection integrity
 Batch 01 full quality 0/3 and reserved 2/5, all five reserved images exported; pixel verification alone does not show target correctness. New candidate guards: semantic saliency prior on non-flat beta, selected point included before/after refinement, mask agreement before/after, reuse existing flat single path, no 3% UI floor for valid small products (existing 0.5% opaque-core/background validation unchanged), portrait floor remains. Explicit point never calls saliency; invalid point or disagreement refuses rather than substitutes generated image. All benchmark thresholds unchanged. UI smoke fixtures do not prove model inference. CI and UAT pending; no publication.
+
+## 1 December 2026 — Batch 03 adaptive seed and address
+Candidate-only adaptive seed constrained by independent confident saliency neighborhood, unchanged agreement and gate; benchmark logs seed method and no annotation routing. Local address parsing extended for chat shorthand and explicit separators while retaining ambiguity and sender-context safeguards. No actual customer data used. CI and real UAT pending; no pointer change.

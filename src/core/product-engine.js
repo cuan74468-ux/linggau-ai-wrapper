@@ -1,6 +1,6 @@
 // Shared actual local product pipeline. User point overrides automatic selection.
 import {segmentObject} from "./vision.js";
-import {refineMask} from "./mask-refinement.js";
+import {findObjectSeed,refineMask} from "./mask-refinement.js";
 import {validateMask,expandMask} from "./vision-mask.js";
 import {segmentSalient} from "./product-saliency.js";
 import {interiorSeed} from "./product-seed.js";
@@ -13,6 +13,16 @@ function align(mask,w,h){
  for(let i=0;i<alpha.length;i++)alpha[i]=rgba[i*4+3];
  return validateMask({...mask,width:w,height:h,alpha});
 }
+// Contrast is only a candidate if independently supported by the semantic mask.
+// Do not choose based on annotated benchmark truth or retry inference after failure.
+export function chooseProductSeed(prior,contrast){
+ const semantic=interiorSeed(prior),{width:w,height:h,alpha}=prior;
+ if(!contrast||![contrast.x,contrast.y].every(v=>Number.isFinite(v)&&v>=0&&v<=1))return {point:semantic,method:"semantic"};
+ const x=Math.min(w-1,Math.floor(contrast.x*w)),y=Math.min(h-1,Math.floor(contrast.y*h));
+ if(x<1||y<1||x>=w-1||y>=h-1)return {point:semantic,method:"semantic"};
+ for(let yy=y-1;yy<=y+1;yy++)for(let xx=x-1;xx<=x+1;xx++)if(alpha[yy*w+xx]<240)return {point:semantic,method:"semantic"};
+ return {point:contrast,method:"contrast-confirmed"};
+}
 export async function segmentProduct(canvas,{point=null,segment=segmentObject,saliency=segmentSalient,onStage=()=>{},allowComplexAuto=true}={}){
  const w=canvas?.width,h=canvas?.height;
  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>360000)throw Error("MASK_INVALID");
@@ -21,10 +31,10 @@ export async function segmentProduct(canvas,{point=null,segment=segmentObject,sa
  if(!point&&!allowComplexAuto)throw Error("PRODUCT_COMPLEX_BETA");
  // Non-flat automatic beta must have a semantic foreground proposal.
  // A color contrast seed can point to props instead of the desired product.
- let seed=point,prior=null;
+ let seed=point,prior=null,seedMethod="explicit";
  if(!seed){
   onStage("Mencari objek utama…");
-  prior=align(await saliency(canvas),w,h);seed=interiorSeed(prior);
+  prior=align(await saliency(canvas),w,h);const choice=chooseProductSeed(prior,findObjectSeed(rgb,w,h));seed=choice.point;seedMethod=choice.method;
  }
  if(!seed||![seed.x,seed.y].every(v=>Number.isFinite(v)&&v>=0&&v<=1))throw Error("MASK_INVALID");
  const index=Math.min(h-1,Math.floor(seed.y*h))*w+Math.min(w-1,Math.floor(seed.x*w));
@@ -42,5 +52,5 @@ export async function segmentProduct(canvas,{point=null,segment=segmentObject,sa
    if(!a||!b||both/(a+b-both)<.65||both/a<.72||both/b<.72)throw Error("MASK_CLEANUP_UNCERTAIN");
   }
  }
- return {...refined,engine:prior?"product-saliency-seeded":"product-interactive"};
+ return {...refined,engine:prior?"product-saliency-seeded":"product-interactive",seedMethod};
 }

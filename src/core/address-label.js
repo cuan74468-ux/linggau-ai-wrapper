@@ -10,17 +10,41 @@ const clean=v=>v.trim().replace(/\r\n?/g,"\n");
 export function parseAddress(source){
  if(typeof source!=="string"||source.length>4000)throw Error("ADDRESS_SOURCE_LIMIT");
  const fields={name:"",phone:"",address:"",postal:"",sender:"",note:""},unassigned=[],warnings=[];
- const aliases={nama:"name","nama penerima":"name",penerima:"name",recipient:"name",hp:"phone","no hp":"phone","no. hp":"phone","nomor hp":"phone",telepon:"phone",telp:"phone",wa:"phone",whatsapp:"phone","no wa":"phone","no. wa":"phone","nomor wa":"phone",alamat:"address","alamat lengkap":"address","alamat pengiriman":"address","kode pos":"postal",pengirim:"sender","nama pengirim":"sender",catatan:"note",patokan:"note"};
+ const aliases={nama:"name","nama penerima":"name",penerima:"name",recipient:"name","atas nama":"name","a.n.":"name","a/n":"name",hp:"phone","no hp":"phone","no. hp":"phone","nomor hp":"phone",telepon:"phone",telp:"phone",wa:"phone",whatsapp:"phone","no wa":"phone","no. wa":"phone","nomor wa":"phone","no telepon":"phone","nomor telepon":"phone","no. telp":"phone",alamat:"address","alamat lengkap":"address","alamat pengiriman":"address","kode pos":"postal",kodepos:"postal",pengirim:"sender","nama pengirim":"sender",catatan:"note",patokan:"note"};
+ const normalize=v=>v.trim().replace(/\s+/g," ").toLocaleLowerCase("id");
+ const labelPattern=Object.keys(aliases).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^$\{\}()|[\]\\]/g,"\\$&").replace(/ /g,"\\s+")).join("|");
+ const labeled=new RegExp("^("+labelPattern+")\\s*(?:[:：=]|\\s+-\\s+)\\s*(.*)$","i");
+ const loose=new RegExp("^("+labelPattern+")\\s+(.+)$","i");
+ const addressLine=/^(?:(?:jl\.?|jalan|gg\.?|gang|dusun|desa|kelurahan|kel\.?|kecamatan|kec\.?|kabupaten|kab\.?|kota|provinsi|kompleks?|komplek|perumahan|perum\.?|blok|no\.|rt\/rw|rt\.?|rw\.?)\s|(?:rt|rw)\.?\d)/i;
+ let section="recipient";
  function set(key,value,original){if(!value||value.length>ADDRESS_LIMITS[key]){unassigned.push(original);return;}if(fields[key]&&fields[key]!==value){unassigned.push(original);warnings.push("Lebih dari satu nilai untuk "+key+"; periksa manual.");return;}fields[key]=value;}
+ function appendAddress(line){const next=[fields.address,line].filter(Boolean).join("\n");if(next.length<=ADDRESS_LIMITS.address)fields.address=next;else unassigned.push(line);}
  for(const raw of clean(source).split("\n")){
   const line=raw.trim();if(!line)continue;
-  const m=line.match(/^\s*([^:]{1,30})\s*:\s*(.*)$/);
-  if(m&&Object.hasOwn(aliases,m[1].trim().toLocaleLowerCase("id"))){const key=aliases[m[1].trim().toLocaleLowerCase("id")];set(key,m[2].trim(),line);continue;}
-  if(validPhone(line)){set("phone",line,line);continue;}
-  if(/^(?:jl\.?|jalan|dusun|desa|kelurahan|kel\.|kecamatan|kec\.|kabupaten|kab\.|kota|provinsi|rt\/rw|rt\.?\s*\d)\s/i.test(line)){
-   const next=[fields.address,line].filter(Boolean).join("\n");if(next.length<=ADDRESS_LIMITS.address)fields.address=next;else unassigned.push(line);continue;
+  // Split only explicit field delimiters followed by another recognized label.
+  // Commas inside addresses, names and notes are never split or inferred.
+  const parts=line.split(new RegExp("\\s*[;|]\\s*(?=(?:"+labelPattern+")\\s*(?:[:：=]|\\s+-\\s+))","i"));
+  for(const part of parts){
+   const original=part.trim();if(!original)continue;
+   const item=original.replace(/^(?:[-•]\s+|\d{1,2}[.)]\s+)/,"").replace(/^\*([^*:：]+)[:：]\*\s*/,"$1: ").replace(/^\*([^*]+)\*\s*[:：]\s*/,"$1: ");
+   const explicit=item.match(labeled),implicit=explicit?null:item.match(loose);
+   const m=explicit||implicit;
+   if(m){
+    const key=aliases[normalize(m[1])],value=m[2].trim();
+    // Unpunctuated free prose is not interpreted as a name or note.
+    const safeLoose=key==="phone"?validPhone(value):key==="postal"?/^\d{5}$/.test(value):key==="address"?addressLine.test(value):key==="name"&&["atas nama","a.n.","a/n"].includes(normalize(m[1]));
+    if(explicit||safeLoose){
+     if(key==="sender"){section="sender";set(key,value,original);continue;}
+     if(key==="name")section="recipient";
+     if(key==="address"){section="recipient";set(key,value,original);continue;}
+     if(section==="sender"&&["phone","postal"].includes(key)){unassigned.push(original);warnings.push("Data setelah pengirim perlu dipastikan milik penerima.");continue;}
+     set(key,value,original);continue;
+    }
+   }
+   if(section==="recipient"&&validPhone(item)){set("phone",item,original);continue;}
+   if(section==="recipient"&&addressLine.test(item)){appendAddress(item);continue;}
+   unassigned.push(original);
   }
-  unassigned.push(line);
  }
  if(!fields.name)warnings.push("Nama penerima belum dikenali.");
  if(!validPhone(fields.phone))warnings.push("Nomor telepon belum valid; periksa sumber.");
