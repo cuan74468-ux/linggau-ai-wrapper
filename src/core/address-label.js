@@ -16,7 +16,7 @@ export function parseAddress(source){
  const labeled=new RegExp("^("+labelPattern+")\\s*(?:[:：=]|\\s+-\\s+)\\s*(.*)$","i");
  const loose=new RegExp("^("+labelPattern+")\\s+(.+)$","i");
  const addressLine=/^(?:(?:jl\.?|jalan|gg\.?|gang|dusun|desa|kelurahan|kel\.?|kecamatan|kec\.?|kabupaten|kab\.?|kota|provinsi|kompleks?|komplek|perumahan|perum\.?|blok|no\.|rt\/rw|rt\.?|rw\.?)\s|(?:rt|rw)\.?\d)/i;
- let section="recipient";
+ let section="recipient",senderAmbiguous=false;
  function set(key,value,original){if(!value||value.length>ADDRESS_LIMITS[key]){unassigned.push(original);return;}if(fields[key]&&fields[key]!==value){unassigned.push(original);warnings.push("Lebih dari satu nilai untuk "+key+"; periksa manual.");return;}fields[key]=value;}
  function appendAddress(line){const next=[fields.address,line].filter(Boolean).join("\n");if(next.length<=ADDRESS_LIMITS.address)fields.address=next;else unassigned.push(line);}
  for(const raw of clean(source).split("\n")){
@@ -34,13 +34,18 @@ export function parseAddress(source){
     // Unpunctuated free prose is not interpreted as a name or note.
     const safeLoose=key==="phone"?validPhone(value):key==="postal"?/^\d{5}$/.test(value):key==="address"?addressLine.test(value):key==="name"&&["atas nama","a.n.","a/n"].includes(normalize(m[1]));
     if(explicit||safeLoose){
-     if(key==="sender"){section="sender";set(key,value,original);continue;}
+     if(key==="sender"){if(section!=="sender")senderAmbiguous=false;section="sender";set(key,value,original);continue;}
      // A generic label following sender context might describe the sender.
      // Only an explicit recipient marker reopens recipient context.
      if(section==="sender"){
       const label=normalize(m[1]);
       const recipientMarker=key==="name"&&["nama penerima","penerima","recipient"].includes(label)||key==="address"&&label==="alamat pengiriman";
-      if(!recipientMarker){unassigned.push(original);warnings.push("Data setelah pengirim perlu dipastikan milik penerima.");continue;}
+      if(!recipientMarker){
+       // Preserve the documented recipient-note layout only if receiver data
+       // was already complete and no ambiguous sender detail has intervened.
+       if(key==="note"&&explicit&&!senderAmbiguous&&fields.name&&fields.address&&validPhone(fields.phone)){set(key,value,original);continue;}
+       senderAmbiguous=true;unassigned.push(original);warnings.push("Data setelah pengirim perlu dipastikan milik penerima.");continue;
+      }
       section="recipient";
      }
      set(key,value,original);continue;
@@ -48,6 +53,7 @@ export function parseAddress(source){
    }
    if(section==="recipient"&&validPhone(item)){set("phone",item,original);continue;}
    if(section==="recipient"&&addressLine.test(item)){appendAddress(item);continue;}
+   if(section==="sender")senderAmbiguous=true;
    unassigned.push(original);
   }
  }
