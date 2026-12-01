@@ -1,6 +1,9 @@
 import { normalize, RATIOS } from "./parameters.js";
 import { buildPrompt } from "./universal-lock.js";
 export const MAX_IMAGE = 8*1024*1024, MAX_TOTAL = 12*1024*1024;
+export const MAX_PROMPT=12000;
+export function assertPromptBudget(prompt){if(typeof prompt!=="string"||!prompt.trim()||prompt.length>MAX_PROMPT)throw Error("PROMPT_LIMIT");return prompt;}
+export function compileFeaturePrompt(feature,values,sources=[]){return assertPromptBudget(buildPrompt(feature,normalize(feature,values),sources));}
 export const IMAGE_TYPES = ["image/jpeg","image/png","image/webp"];
 export function imageBytes(image) {
   if(!image || !IMAGE_TYPES.includes(image.mimeType) || typeof image.base64!=="string" || !image.base64 || image.base64.length%4 || !/^[A-Za-z0-9+/]+={0,2}$/.test(image.base64)) throw new Error("AI_INPUT_INVALID");
@@ -43,13 +46,12 @@ export function createAIClient(bridge,{signal}={}) {
     if(!Array.isArray(images)||images.length!==feature.slots.length) throw new Error("Lengkapi semua foto referensi.");
     const sizes=images.map(imageBytes);
     if(sizes.some(s=>s>MAX_IMAGE)||sizes.reduce((a,b)=>a+b,0)>MAX_TOTAL) throw new Error("IMAGE_LIMIT");
-    const prompt=buildPrompt(feature,normalized,images);
-    if(prompt.length>12000)throw Error("PROMPT_LIMIT");
+    const prompt=compileFeaturePrompt(feature,normalized,images);
     const aspectRatio=feature.engine!=="text-to-text"&&RATIOS.includes(normalized.ratio)&&normalized.ratio!=="auto"?normalized.ratio:undefined;
     const req={prompt,images:images.map(({mimeType,base64})=>({mimeType,base64})),...(aspectRatio?{aspectRatio}:{})};
     return invoke(method,req,feature.engine==="text-to-text"?"text":"image");
   }
-  function validPrompt(prompt){if(typeof prompt!=="string"||!prompt.trim()||prompt.length>12000)throw Error("PROMPT_LIMIT");return prompt;}
+  const validPrompt=assertPromptBudget;
   async function chat(prompt){
     if(active)throw Error("AI_BUSY");
     return invoke("generateText",{prompt:validPrompt(prompt),images:[]},"text");

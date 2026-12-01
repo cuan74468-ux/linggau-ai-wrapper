@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {findFeatures,getFeature} from "../src/core/feature-registry.js";
 import {normalize} from "../src/core/parameters.js";
 import {buildPrompt} from "../src/core/universal-lock.js";
-import {validatePresets,applyPreset} from "../src/core/presets.js";
+import {validatePresets,applyPreset,routePresets,applyRoutePreset} from "../src/core/presets.js";
 import {assessOutput} from "../src/core/quality.js";
 import {createAIClient} from "../src/core/ai-client.js";
 test("every existing tool has two validated presets; no user text overwritten",()=>{for(const f of findFeatures()){const presets=validatePresets(f);assert.equal(presets.length,2);for(let i=0;i<presets.length;i++){const input=Object.fromEntries(f.fields.filter(p=>!p.options).map(p=>[p.id,"example"]));const chosen=applyPreset(f,input,i);for(const [key,value] of Object.entries(input))assert.equal(chosen[key],value);const params=normalize(f,chosen);const prompt=buildPrompt(f,params);assert.match(prompt,/PRODUCTION METHOD:/);assert.ok(prompt.length<=12000);}}});
@@ -15,3 +15,6 @@ test("auto ratio reports changed source ratio without cropping",()=>{const f=get
 test("preset request uses one bridge call and actual chosen ratio",async()=>{const f=getFeature("poster");let calls=0;const c=createAIClient({generateImage:async req=>{calls++;assert.equal(req.aspectRatio,"16:9");return {kind:"image",mimeType:"image/png",base64:"AAAA"};}});await c.execute(f,applyPreset(f,{brief:"Test",headline:"Tahu"},1));assert.equal(calls,1);});
 
 test("two-reference roles are explicit for identity, garment, style and demonstration",()=>{for(const id of ["virtual-try-on","style-match","studio-review"]){const f=getFeature(id),v=normalize(f,Object.fromEntries(f.fields.filter(x=>x.required).map(x=>[x.id,"Contoh"]))),p=buildPrompt(f,v,[{width:800,height:1000},{width:1000,height:800}]);assert.match(p,/Image 1:.*800 × 1000 px/);assert.match(p,/Image 2:.*1000 × 800 px/);assert.match(p,id==="studio-review"?/Image 1 is product evidence and Image 2 is the supplied adult identity/:/Image 1 is sole identity evidence; Image 2 cannot supply identity/);}});
+
+test("precision presets only set supported backdrop, never hidden creative controls",()=>{for(const id of ["product-photo","food-photo","background","formal-photo","product-mockup"]){const f=getFeature(id),v={background:"Outdoor",notes:"Keep",ratio:"9:16",lighting:"Dramatis",customBackground:""};assert.deepEqual(routePresets(f,true).map(p=>p.label),["Latar putih","Latar beige"]);assert.deepEqual(applyRoutePreset(f,v,0,true),{...v,background:"Putih bersih"});assert.deepEqual(routePresets(f,false),validatePresets(f));}});
+test("client refuses oversized escaped prompt before bridge",async()=>{let calls=0;const c=createAIClient({generateText:async()=>{calls++;return {kind:"text",text:"unused"};}}),f=getFeature("learning-explainer"),v={sourceMaterial:"\u0001".repeat(2500)};for(const field of f.fields)if(field.required&&!v[field.id])v[field.id]="Contoh";await assert.rejects(c.execute(f,v),/PROMPT_LIMIT/);assert.equal(calls,0);assert.equal(c.busy(),false);});

@@ -36,3 +36,15 @@ export function applyPreset(feature,values,index){
  const selected=validatePresets(feature)[index];if(!selected)throw Error("PRESET_INVALID");
  return {...values,...selected.values};
 }
+
+const PRECISION_PRESETS=Object.freeze([p("Latar putih",{background:"Putih bersih"}),p("Latar beige",{background:"Studio beige"})]);
+export function routePresets(feature,precision=false){
+ if(!precision)return validatePresets(feature);
+ const bg=feature.fields.find(f=>f.id==="background");
+ if(!bg?.options?.includes("Putih bersih")||!bg.options.includes("Studio beige"))throw Error("PRESET_INVALID");
+ return PRECISION_PRESETS;
+}
+export function applyRoutePreset(feature,values,index,precision=false){
+ const preset=routePresets(feature,precision)[index];if(!preset)throw Error("PRESET_INVALID");
+ return {...values,...preset.values};
+}

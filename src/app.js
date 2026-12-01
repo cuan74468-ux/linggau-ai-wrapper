@@ -7,10 +7,10 @@ import {assessOutput} from "./core/quality.js";
 import {captureResultContext,sameResultContext,elapsedLabel} from "./core/result-context.js";
 import {supportsPrecision,backdropPlan,sharpenLocal,prepareCutout,composeCutout} from "./core/local-image.js";
 import {validPolygon,validateDimensions} from "./core/pixels.js";
-import {processingRoute,primaryFieldIds} from "./core/processing-router.js";
+import {processingRoute,primaryFieldIds,preflightPrompt} from "./core/processing-router.js";
 import {validateMask,validateSelectionArea,brushMask} from "./core/vision-mask.js";
 import {needsReferenceReview,createReferenceReview} from "./core/reference-review.js";
-import {validatePresets,applyPreset} from "./core/presets.js";
+import {routePresets,applyRoutePreset} from "./core/presets.js";
 import {createChatSession,CHAT_MAX_INPUT} from "./core/chat.js";
 import {renderChatBody} from "./core/chat-render.js";
 import {ROI_TOOL,matchesRoi,calculateAds,adsReport} from "./core/roi-calculator.js";
@@ -345,8 +345,8 @@ export async function mount({root,ai,version,revision="",signal}){
     field.addEventListener("input",refreshChat);
     form.addEventListener("submit",async e=>{
       e.preventDefault();if(active||!field.value.trim()||!client.available().textToText)return;
-      const input=field.value.trim();closeConfirmation();active=true;started=true;info.open=false;draw(input);status.textContent="Memproses pesan…";refreshChat();
-      try{const res=await client.chat(conversation.prompt(input));if(disposed||signal?.aborted)return;conversation.append(input,res.text);field.value="";draw("",true);status.textContent="";ready.textContent="Siap digunakan";}
+      const input=field.value.trim();let prompt;try{prompt=conversation.prompt(input);}catch(e){status.textContent=friendlyError(e);return;}closeConfirmation();active=true;started=true;info.open=false;draw(input);status.textContent="Memproses pesan…";refreshChat();
+      try{const res=await client.chat(prompt);if(disposed||signal?.aborted)return;conversation.append(input,res.text);field.value="";draw("",true);status.textContent="";ready.textContent="Siap digunakan";}
       catch(e){if(!disposed){draw();status.textContent=friendlyError(e);ready.textContent="Proses belum berhasil";}}
       finally{active=false;if(!disposed){refreshChat();if(!compact.matches)field.focus({preventScroll:true});}}
     });
@@ -442,14 +442,15 @@ export async function mount({root,ai,version,revision="",signal}){
         }
       }
       if(!reason&&f.fields.some(p=>p.required&&(!precision||(!transparent&&p.id==="sceneBrief"))&&!String(values[p.id]||"").trim()))reason="Lengkapi kolom wajib.";
-      if(!reason&&!available&&!active)reason="Koneksi AI belum tersedia. Buka ulang aplikasi."
+      if(!reason&&!available&&!active)reason="Koneksi AI belum tersedia. Buka ulang aplikasi.";
+      if(!reason&&!active&&available){try{preflightPrompt(f,precision,{...values,transparent},slots);}catch(e){reason=friendlyError(e);}}
       blocker.textContent=active?"":reason;blocker.hidden=!blocker.textContent;
       form.classList.toggle("precision-active",precision);
-      run.disabled=disabled||slots.some(x=>!x)||f.fields.some(p=>p.required&&(!precision||(!transparent&&p.id==="sceneBrief"))&&!String(values[p.id]||"").trim())||!available;retry.disabled=run.disabled;
+      run.disabled=disabled||!!reason||!available;retry.disabled=run.disabled;
       inputs.forEach(x=>x.disabled=disabled);maskControls.forEach(x=>x.disabled=disabled);if(regionControl){regionControl.hidden=subjectKind!=="object";for(const control of maskControls.filter(x=>["Tambah produk lain","Urungkan tambah produk"].includes(x.textContent)))if(!visionMask||subjectKind!=="object")control.hidden=true;}
       if(betaLabel)betaLabel.hidden=!precision||subjectKind!=="object";
       if(maskCanvas)maskCanvas.style.pointerEvents=disabled?"none":"auto";
-      for(const [id,group] of fieldGroups)group.hidden=(precision&&(transparent||!["background","customBackground","sceneBrief"].includes(id)))||(localSharpen&&id==="notes");
+      for(const [id,group] of fieldGroups)group.hidden=(precision&&(transparent||!["background","customBackground","sceneBrief","presets"].includes(id)))||(precision&&id==="presets"&&!!String(values.customBackground||"").trim())||(localSharpen&&id==="notes");
       run.textContent=active?"Sedang memproses…":f.engine==="text-to-text"?"Buat teks":f.engine==="text-to-image"?"Buat gambar":"Proses foto";setNav();
     }
     const modeArea=el("section",null,"mode-area");
@@ -466,7 +467,7 @@ export async function mount({root,ai,version,revision="",signal}){
       transparentBox.addEventListener("change",()=>{shadowLabel.hidden=transparent;});
       betaLabel=el("label",null,"precision-option");betaBox=el("input");betaBox.type="checkbox";betaBox.id="product-complex-beta";betaLabel.append(betaBox,el("span","Coba deteksi otomatis latar rumit (beta)"));betaBox.addEventListener("change",()=>{productBeta=betaBox.checked;visionMask=null;points=[];cancelRegion?.();drawMask();refresh();});inputs.push(betaBox);
       precisionPanel.append(explanation,transparentLabel);advanced.append(subjectLabel,subject,shadowLabel,betaLabel,el("small","Mode beta dapat memilih objek yang salah. Selalu periksa hasil; foto asli tetap utuh."),correction);
-      mode.addEventListener("change",()=>{precision=mode.value==="strict";productBeta=false;if(betaBox)betaBox.checked=false;cancelRegion?.();precisionPanel.hidden=!precision;shadowLabel.hidden=!precision||transparent;correction.hidden=!precision;modeInfo.textContent=precision?"Foto tidak dikirim ke Gemini dalam mode ini. Latar khusus mungkin membutuhkan AI.":"Foto dikirim ke Gemini. Wajah, kemasan, tulisan dan detail dapat berubah.";presetPicker.value="";refresh();});
+      mode.addEventListener("change",()=>{precision=mode.value==="strict";productBeta=false;if(betaBox)betaBox.checked=false;cancelRegion?.();precisionPanel.hidden=!precision;shadowLabel.hidden=!precision||transparent;correction.hidden=!precision;modeInfo.textContent=precision?"Foto tidak dikirim ke Gemini dalam mode ini. Latar khusus mungkin membutuhkan AI.":"Foto dikirim ke Gemini. Wajah, kemasan, tulisan dan detail dapat berubah.";renderPresetOptions();refresh();});
       modeArea.append(modeLabel,mode,modeInfo);inputs.push(mode);
     }
     function drawMask(){
@@ -558,11 +559,11 @@ export async function mount({root,ai,version,revision="",signal}){
     if(precisionSupported)form.append(modeArea,precisionPanel);
     if(localSharpen)form.append(el("small","Detail foto diperjelas tanpa menggambar ulang wajah atau objek."));
     if(["poster","thumbnail"].includes(f.id))form.append(el("small","AI membuat visual sesuai konsep dan palet; judul dan CTA ditulis lokal dengan panel kontras tetap. Periksa visual sebelum digunakan."));
-    const presets=validatePresets(f), presetLabel=el("label","Konsep siap pakai");presetLabel.htmlFor="studio-preset";
+    const presetLabel=el("label","Konsep siap pakai");presetLabel.htmlFor="studio-preset";
     const presetPicker=el("select");presetPicker.id="studio-preset";presetPicker.setAttribute("aria-label","Preset kerja");
-    const manual=el("option","Pilih konsep (opsional)");manual.value="";presetPicker.append(manual);
-    presets.forEach((p,i)=>{const op=el("option",p.label);op.value=String(i);presetPicker.append(op);});
-    presetPicker.addEventListener("change",()=>{if(active||!presetPicker.value)return;Object.assign(values,applyPreset(f,values,Number(presetPicker.value)));for(const [id,items] of radios)for(const radio of items)radio.checked=values[id]===radio.value;refresh();});
+    function renderPresetOptions(){presetPicker.replaceChildren();const manual=el("option","Pilih konsep (opsional)");manual.value="";presetPicker.append(manual);routePresets(f,precision).forEach((p,i)=>{const op=el("option",p.label);op.value=String(i);presetPicker.append(op);});presetLabel.textContent=precision?"Pilih latar cepat":"Konsep siap pakai";}
+    renderPresetOptions();
+    presetPicker.addEventListener("change",()=>{if(active||!presetPicker.value)return;Object.assign(values,applyRoutePreset(f,values,Number(presetPicker.value),precision));for(const [id,items] of radios)for(const radio of items)radio.checked=values[id]===radio.value;refresh();});
     const presetGroup=el("div");presetGroup.append(presetLabel,presetPicker);form.append(presetGroup,mainArea);inputs.push(presetPicker);fieldGroups.set("presets",presetGroup);
     for(const field of f.fields){
       const destination=precisionSupported&&["background","customBackground","sceneBrief"].includes(field.id)?mainArea:!f.slots.length&&(field.required||(["poster","thumbnail"].includes(f.id)&&field.id==="cta"))?requiredArea:primaryIds.has(field.id)?mainArea:advanced;
@@ -581,7 +582,7 @@ export async function mount({root,ai,version,revision="",signal}){
         });fieldset.append(choices);fieldGroups.set(field.id,fieldset);destination.append(fieldset);
       }else{
         const input=el("textarea");input.id=id;input.rows=field.required?4:2;input.maxLength=field.max||1200;input.value=values[field.id];input.required=!!field.required;
-        input.addEventListener("input",()=>{values[field.id]=input.value;refresh();});inputs.push(input);const group=el("div");group.append(label,input);fieldGroups.set(field.id,group);destination.append(group);
+        input.addEventListener("input",()=>{values[field.id]=input.value;if(field.id==="customBackground")presetPicker.value="";refresh();});inputs.push(input);const group=el("div");group.append(label,input);fieldGroups.set(field.id,group);destination.append(group);
       }
     }
     const info=el("details",null,"tool-info");info.append(el("summary","Privasi & informasi"),el("p",localSharpen?"Foto diproses di browser, tanpa dikirim ke Gemini.":precisionSupported?"Mode presisi memproses foto asli di browser; hanya deskripsi latar yang dikirim ke Gemini jika diperlukan. Mode generatif mengirim foto ke Gemini dan dapat mengubah wajah.":"Input dikirim ke Gemini saat diproses. Preservasi visual adalah upaya model, bukan penguncian piksel."));form.append(advanced,el("h2","3. Buat hasil","section-heading"),info,status,blocker);
