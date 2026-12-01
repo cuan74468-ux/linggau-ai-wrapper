@@ -23,6 +23,16 @@ export function chooseProductSeed(prior,contrast){
  for(let yy=y-1;yy<=y+1;yy++)for(let xx=x-1;xx<=x+1;xx++)if(alpha[yy*w+xx]<240)return {point:semantic,method:"semantic"};
  return {point:contrast,method:"contrast-confirmed"};
 }
+// Agreement is a similarity measure, not a calibrated probability of correctness.
+export function selectAgreedMatte(prior,interactive){
+ validateMask(prior);validateMask(interactive);
+ if(prior.width!==interactive.width||prior.height!==interactive.height)throw Error("MASK_INVALID");
+ let a=0,b=0,both=0;for(let i=0;i<prior.alpha.length;i++){const x=prior.alpha[i]>=128,y=interactive.alpha[i]>=128;if(x)a++;if(y)b++;if(x&&y)both++;}
+ const agreement=both/(a+b-both);
+ // The existing independent agreement guard must already have passed.
+ // Only choose the original semantic matte if strongly corroborated.
+ return agreement>=.90?{mask:prior,method:"semantic-agreed",agreement}:{mask:interactive,method:"interactive-refined",agreement};
+}
 export async function segmentProduct(canvas,{point=null,segment=segmentObject,saliency=segmentSalient,onStage=()=>{},allowComplexAuto=true}={}){
  const w=canvas?.width,h=canvas?.height;
  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>360000)throw Error("MASK_INVALID");
@@ -52,5 +62,6 @@ export async function segmentProduct(canvas,{point=null,segment=segmentObject,sa
    if(!a||!b||both/(a+b-both)<.65||both/a<.72||both/b<.72)throw Error("MASK_CLEANUP_UNCERTAIN");
   }
  }
- return {...refined,engine:prior?"product-saliency-seeded":"product-interactive",seedMethod};
+ if(prior){const chosen=selectAgreedMatte(prior,refined);return {...chosen.mask,engine:chosen.method==="semantic-agreed"?"product-saliency-agreed":"product-saliency-seeded",seedMethod,matteMethod:chosen.method,agreement:chosen.agreement};}
+ return {...refined,engine:"product-interactive",seedMethod,matteMethod:"explicit-point"};
 }

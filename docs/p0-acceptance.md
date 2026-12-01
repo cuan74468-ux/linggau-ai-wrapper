@@ -174,3 +174,6 @@ Favorites only store known tool IDs with safe session fallback, shared catalog/s
 
 ## 1 December 2026 — Batch 05 professional craft
 Actual hybrid visual route now maps format and style semantics; fixed local typography panel stays separate. Two-reference roles clarified. SOP, ad script and WA explicit price structure checks strengthened; no claims of independent factual/food safety validation, no extra inference. All gates and source protections unchanged; actual output UAT remains necessary.
+
+## 1 December 2026 — Batch 06 route contracts and matte experiment
+Actual route preflight and backdrop-only presets, no input truncation or hidden generative changes. Opt-in beta strongly agreed semantic matte selector; new fixed sample comparison, not certified holdout. Existing acceptance criteria and public pointers unchanged.

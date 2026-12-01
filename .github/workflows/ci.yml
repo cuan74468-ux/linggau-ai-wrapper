@@ -68,6 +68,26 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  new-product-quality:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/daily-preview-candidate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: New fixed comparison samples (same strict quality gate)
+        run: node --experimental-default-type=module tests/browser/run.mjs --product-fresh
+      - name: Preserve new comparison evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: new-product-visual-qa
+          path: qa-artifacts/
+          if-no-files-found: ignore
+          retention-days: 3
+
   product-method-diagnostics:
     if: github.event_name == 'push' && github.ref == 'refs/heads/daily-preview-candidate'
     runs-on: ubuntu-latest
