@@ -121,6 +121,24 @@ jobs:
       - name: Verify candidate immutable application bytes (independent of quality gate)
         run: node scripts/check-release.mjs --cdn
 
+  owner-qa-package:
+    needs: [test, immutable-cdn]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/daily-preview-candidate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node scripts/prepare-qa-shell.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: owner-canvas-qa
+          path: qa-artifacts/owner-canvas/
+          if-no-files-found: error
+          retention-days: 7
+
   pages-pointer-check:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/loader-hardening' || github.ref == 'refs/heads/daily-preview-candidate')
     runs-on: ubuntu-latest

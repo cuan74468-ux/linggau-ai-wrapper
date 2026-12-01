@@ -1,0 +1,4 @@
+import test from "node:test";import assert from "node:assert/strict";import {readFileSync} from "node:fs";import {findFeatures} from "../src/core/feature-registry.js";
+const read=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+test("UAT protocol covers every registered and dedicated workspace with release caveats",()=>{const doc=read("docs/release-candidate-uat.md");for(const id of [...findFeatures().map(f=>f.id),"roi-calculator","hpp-calculator","address-label","photo-promo","qris-poster"])assert.ok(doc.includes(id),id);assert.match(doc,/Development \/ NO-GO/);assert.match(doc,/NOT waived/);});
+test("QA package generator pins exact checkout without public writes",()=>{const s=read("scripts/prepare-qa-shell.mjs");assert.match(s,/rev-parse/);assert.match(s,/TRACKED_TREE_DIRTY/);assert.match(s,/PREVIEW_REF/);assert.match(s,/qa-artifacts\/owner-canvas/);assert.doesNotMatch(s,/git push|update_ref/);});

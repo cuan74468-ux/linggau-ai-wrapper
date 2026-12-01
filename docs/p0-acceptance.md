@@ -177,3 +177,6 @@ Actual hybrid visual route now maps format and style semantics; fixed local typo
 
 ## 1 December 2026 — Batch 06 route contracts and matte experiment
 Actual route preflight and backdrop-only presets, no input truncation or hidden generative changes. Opt-in beta strongly agreed semantic matte selector; new fixed sample comparison, not certified holdout. Existing acceptance criteria and public pointers unchanged.
+
+## 1 December 2026 — Batch 07 release candidate preparation
+See docs/release-candidate-uat.md. Guided recovery primary, advanced experimental automatic remains off; no algorithm or gate changes. Exact SHA QA artifact prepared after test and CDN check, not actual deployment. UAT U01–U23 pending; no release authorization.

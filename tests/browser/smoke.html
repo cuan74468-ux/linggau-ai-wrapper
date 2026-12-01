@@ -112,7 +112,7 @@ async function run(){
  btn(document,"Proses foto").click();
  await wait(()=>document.querySelector(".input-panel .status").textContent.includes("Latar produk belum cocok"),"daily complex auto blocked");
  assert(!btn(document,"Sesuai, gunakan")&&!btn(document,"Unduh gambar")&&calls===0,"no unchecked export or provider call");
- const beta=document.querySelector("#product-complex-beta");assert(beta&&!beta.checked,"beta off by default");assert(!document.querySelector(".precision-correction").open,"failed auto does not force manual controls");assert(btn(document,"Pilih objek dengan satu klik")&&btn(document,"Coba otomatis (beta)"),"simple recovery choices");btn(document,"Coba otomatis (beta)").click();
+ const beta=document.querySelector("#product-complex-beta");assert(beta&&!beta.checked,"beta off by default");assert(!document.querySelector(".precision-correction").open,"failed auto does not force manual controls");assert(btn(document,"Pilih objek dengan satu klik")?.classList.contains("primary")&&btn(document.querySelector(".simple-recovery"),"Batasi area produk")&&!btn(document,"Coba otomatis (beta)"),"guided recovery prioritized");btn(document,"Lihat pengaturan eksperimen").click();assert(!beta.checked&&document.querySelector(".advanced-settings").open&&calls===0&&!btn(document,"Sesuai, gunakan"),"experiment settings do not launch or enable beta");beta.click();btn(document,"Proses foto").click();
  await wait(()=>btn(document,"Sesuai, gunakan"),"explicit beta detection and processing");
  assert(calls===0,"solid background uses no Gemini");
  btn(document,"Sesuai, gunakan").click();

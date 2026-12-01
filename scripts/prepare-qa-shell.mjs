@@ -1,0 +1,13 @@
+import {execFileSync} from "node:child_process";
+import {readFileSync,mkdirSync,writeFileSync} from "node:fs";
+const sha=execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8"}).trim();
+if(!/^[0-9a-f]{40}$/.test(sha))throw Error("INVALID_SHA");
+if(execFileSync("git",["status","--porcelain","--untracked-files=no"],{encoding:"utf8"}).trim())throw Error("TRACKED_TREE_DIRTY");
+const shell=readFileSync("canvas/shell.html","utf8"),anchor='const PREVIEW_REF = "";';
+if(shell.split(anchor).length!==2||!/^const apiKey\s*=\s*""\s*;\s*$/m.test(shell))throw Error("QA_SHELL_INVALID");
+const pinned=shell.replace(anchor,'const PREVIEW_REF = "'+sha+'";');
+mkdirSync("qa-artifacts/owner-canvas",{recursive:true});
+writeFileSync("qa-artifacts/owner-canvas/owner-qa.html",pinned);
+writeFileSync("qa-artifacts/owner-canvas/REVISION.txt",sha+"\nDEVELOPMENT QA ONLY — not a release or public pointer.\n");
+writeFileSync("qa-artifacts/owner-canvas/UAT.md",readFileSync("docs/release-candidate-uat.md"));
+console.log("OWNER_QA_PACKAGE_READY",sha);
