@@ -48,6 +48,26 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
 
+  reserved-product-quality:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/daily-preview-candidate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Reserved annotated sample comparison (automatic beta, unchanged strict thresholds)
+        run: node --experimental-default-type=module tests/browser/run.mjs --product-holdout
+      - name: Preserve reserved sample visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reserved-product-visual-qa
+          path: qa-artifacts/
+          if-no-files-found: ignore
+          retention-days: 3
+
   immutable-cdn:
     if: github.event_name == 'push' && (github.ref == 'refs/heads/loader-hardening' || github.ref == 'refs/heads/daily-preview-candidate')
     # Independent diagnostic; a failed product gate still fails Studio CI.
