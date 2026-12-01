@@ -7,7 +7,7 @@ import {captureResultContext,sameResultContext,elapsedLabel} from "./core/result
 import {supportsPrecision,backdropPlan,sharpenLocal,prepareCutout,composeCutout} from "./core/local-image.js";
 import {validPolygon,validateDimensions} from "./core/pixels.js";
 import {processingRoute,primaryFieldIds} from "./core/processing-router.js";
-import {validateMask,brushMask} from "./core/vision-mask.js";
+import {validateMask,validateSelectionArea,brushMask} from "./core/vision-mask.js";
 import {needsReferenceReview,createReferenceReview} from "./core/reference-review.js";
 import {validatePresets,applyPreset} from "./core/presets.js";
 import {createChatSession,CHAT_MAX_INPUT} from "./core/chat.js";
@@ -482,14 +482,14 @@ export async function mount({root,ai,version,revision="",signal}){
               else{const {segmentProduct}=await import("./core/product-engine.js");m=await segmentProduct(input,{point:automatic?null:point,allowComplexAuto:productBeta,onStage:message=>{if(epoch===viewEpoch&&maskSource===source)status.textContent=message;}});}
             }
           }finally{input.width=input.height=1;}
-          validateMask(m);let selected=0;for(const a of m.alpha)if(a>=128)selected++;if(selected/m.alpha.length<.03)throw Error("MASK_TOO_SMALL");
+          validateSelectionArea(m,subjectKind);
           if(epoch!==viewEpoch||maskSource!==source)return false;
           if(appendRegion){const {mergeProductMasks}=await import("./core/product-region.js");if(epoch!==viewEpoch||maskSource!==source)return false;const merged=mergeProductMasks(visionMask,m);previousSelection=visionMask;visionMask=merged;}else{previousSelection=null;visionMask=m;}
           useAlpha=false;points=[];drawMode=false;setBrush(0);update();status.textContent=appendRegion?"Produk ditambahkan. Periksa semua produk.":"Objek terdeteksi.";return true;
         }catch(e){
           if(epoch===viewEpoch&&maskSource===source){
             const code=String(e?.message||"");lastDetectionCode=code;
-            const explanation=code.includes("VISION_TIMEOUT")?"Waktu pemuatan model habis.":code.includes("VISION_BUSY")?"Model masih memuat.":code.includes("PRODUCT_COMPLEX_BETA")?"Latar produk belum cocok untuk deteksi otomatis biasa. Pilih titik atau area produk, atau aktifkan deteksi beta di pengaturan lanjutan.":code.includes("OBJECT_SEED_UNCERTAIN")?"Objek utama belum dapat dipilih otomatis. Buka koreksi dan ketuk objek satu kali.":code.includes("MASK_CLEANUP_UNCERTAIN")?"Tepi objek belum cukup jelas untuk dibersihkan dengan aman.":code.includes("OBJECT_REGION_SMALL")?"Area terlalu kecil. Tandai dua sudut yang lebih berjauhan.":code.includes("MASK_TOO_SMALL")?"Bagian yang ditemukan terlalu kecil.":code.includes("VISION_MASK_UNAVAILABLE")?"Alat belum mengembalikan area objek yang bisa digunakan.":code.includes("MASK_AREA_INVALID")?"Objek belum dapat dipisahkan dari latar dengan jelas.":code.includes("PORTRAIT_MASK_INVALID")?"Alat potret belum mengembalikan hasil yang lengkap.":code.includes("MASK_INVALID")?"Data pemisahan objek tidak valid.":code.includes("VISION_LIBRARY_LOAD")?"Alat pemisah objek belum bisa dimuat.":code.includes("VISION_MODEL_LOAD")?"Alat pemisah objek belum siap.":code.includes("VISION_MATTE_FAILED")?"Perapian tepi foto belum berhasil pada perangkat ini.":code.includes("VISION_INFERENCE_FAILED")?"Pemisahan objek gagal pada perangkat ini.":"Deteksi tidak tersedia pada sesi ini.";
+            const explanation=code.includes("VISION_TIMEOUT")?"Waktu pemuatan model habis.":code.includes("VISION_BUSY")?"Model masih memuat.":code.includes("PRODUCT_COMPLEX_BETA")?"Latar produk belum cocok untuk deteksi otomatis biasa. Pilih titik atau area produk, atau aktifkan deteksi beta di pengaturan lanjutan.":code.includes("OBJECT_SEED_UNCERTAIN")?"Objek utama belum dapat dipilih otomatis. Buka koreksi dan ketuk objek satu kali.":code.includes("OBJECT_POINT_NOT_SELECTED")?"Objek yang dipilih tidak terdeteksi pada titik tersebut. Ketuk bagian tengah produk atau batasi areanya.":code.includes("MASK_CLEANUP_UNCERTAIN")?"Objek utama belum dapat dipastikan. Ketuk produk yang ingin dipertahankan atau batasi areanya.":code.includes("OBJECT_REGION_SMALL")?"Area terlalu kecil. Tandai dua sudut yang lebih berjauhan.":code.includes("MASK_TOO_SMALL")?"Bagian yang ditemukan terlalu kecil.":code.includes("VISION_MASK_UNAVAILABLE")?"Alat belum mengembalikan area objek yang bisa digunakan.":code.includes("MASK_AREA_INVALID")?"Objek belum dapat dipisahkan dari latar dengan jelas.":code.includes("PORTRAIT_MASK_INVALID")?"Alat potret belum mengembalikan hasil yang lengkap.":code.includes("MASK_INVALID")?"Data pemisahan objek tidak valid.":code.includes("VISION_LIBRARY_LOAD")?"Alat pemisah objek belum bisa dimuat.":code.includes("VISION_MODEL_LOAD")?"Alat pemisah objek belum siap.":code.includes("VISION_MATTE_FAILED")?"Perapian tepi foto belum berhasil pada perangkat ini.":code.includes("VISION_INFERENCE_FAILED")?"Pemisahan objek gagal pada perangkat ini.":"Deteksi tidak tersedia pada sesi ini.";
             const message=explanation+(visionMask?" Pilihan objek sebelumnya tetap tersedia.":" Coba lagi atau buka koreksi objek.");
             count.textContent=message;status.textContent=message;console.warn("LINGGAU_VISION_FAILED",/^[A-Z][A-Z0-9_]{2,79}$/.test(code)?code:"VISION_UNEXPECTED");if(!automatic){advanced.open=true;correction.open=true;}
           }
@@ -514,7 +514,7 @@ export async function mount({root,ai,version,revision="",signal}){
       canvas.addEventListener("pointercancel",()=>{if(drawing){if(!visionMask)points=[];drawing=false;update();}});
       const undo=button("Urungkan titik",()=>{if(active)return;useAlpha=false;points.pop();update();}),reset=button("Ulangi tanda",()=>{if(active)return;useAlpha=false;points=[];update();});
       maskControls=[detect,pick,region,addRegion,undoRegion,plus,minus,undo,reset,trace,alphaToggle,manualToggle];const actions=el("div",null,"actions");actions.append(pick,detect,region,addRegion,undoRegion,plus,minus,alphaToggle);const manualTools=el("details",null,"manual-contour");manualTools.append(el("summary","Penandaan manual (lanjutan)"),manualToggle,trace,undo,reset);
-      maskArea.append(el("small","Pilih objek dengan satu klik. Gunakan alat lanjutan hanya bila diperlukan."),canvas,count,actions,manualTools,el("small","Deteksi memuat model MediaPipe dari internet. Foto diproses lokal; pustaka dapat mengirim metrik penggunaan. Tanpa kuota Gemini."));
+      maskArea.append(el("small","Pilih objek dengan satu klik. Gunakan alat lanjutan hanya bila diperlukan."),canvas,count,actions,manualTools,el("small","Deteksi dapat memuat model MediaPipe dan model pencari objek dari internet. Foto diproses lokal; pustaka dapat mengirim metrik penggunaan. Tanpa kuota Gemini."));
     }
     f.slots.forEach((name,i)=>{
       const id="photo-"+i, label=el("label",name);label.htmlFor=id;

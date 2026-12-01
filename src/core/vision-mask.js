@@ -6,6 +6,13 @@ export function validateMask(m){
  if(core<Math.max(1,m.alpha.length*.005)||empty<Math.max(1,m.alpha.length*.005))throw Error("MASK_AREA_INVALID");
  return m;
 }
+// Products can legitimately occupy less than 3% of a frame. The existing
+// core/background validation still applies; portrait minimum stays unchanged.
+export function validateSelectionArea(m,kind){
+ validateMask(m);if(kind!=="object"&&kind!=="person")throw Error("MASK_INVALID");
+ if(kind==="person"){let selected=0;for(const a of m.alpha)if(a>=128)selected++;if(selected/m.alpha.length<.03)throw Error("MASK_TOO_SMALL");}
+ return m;
+}
 export function confidenceAlpha(data,w,h){
  if(!Number.isInteger(w)||!Number.isInteger(h)||w<1||h<1||w*h>600*600||data.length!==w*h)throw Error("MASK_INVALID");
  const alpha=new Uint8ClampedArray(data.length);
