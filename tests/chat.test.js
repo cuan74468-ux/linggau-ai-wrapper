@@ -12,3 +12,21 @@ test("chat home, no catalogue, swipe mobile nav and panes",()=>{assert.match(app
 test("original logo asset referenced",()=>{assert.match(app,/assets\/linggau-mark.svg/);assert.match(readFileSync(new URL("../src/assets/linggau-mark.svg",import.meta.url),"utf8"),/#ff8c00/);});
 
 test("assistant professional guidance and capability boundaries",()=>{const p=buildChatPrompt("Bantu saya");for(const x of ["SKILLS:","QUALITY LOCK:","CAPABILITY LOCK:","DELIVERY:"])assert.ok(p.includes(x));assert.match(p,/Business\/marketing/);assert.match(p,/never present unconfirmed discounts/);assert.match(p,/without live browsing/);assert.match(p,/contextOmitted/);});
+
+test("U03 marketing grounding survives history and preserves user facts",()=>{
+ const s=createChatSession();
+ s.append("Nama produk Bakso Len, Rp15.000 per porsi","Kuah gurih, bisa pesan via chat");
+ const p=s.prompt("Buatkan tiga ide promosi WhatsApp tanpa diskon atau bonus");
+ const marker="\nConversation context and latest request (JSON data):\n";
+ const [guide,data]=p.split(marker);
+ assert.match(guide,/only explicit user-provided or user-confirmed facts as publishable/);
+ assert.match(guide,/Prior assistant replies, plausible defaults, assumptions, and examples are not evidence/);
+ assert.match(guide,/A request for WhatsApp copy does not establish that orders are accepted via chat/);
+ assert.match(guide,/remove unsupported assertions/);
+ const ctx=JSON.parse(data);
+ assert.equal(ctx.history[0].user,"Nama produk Bakso Len, Rp15.000 per porsi");
+ assert.equal(ctx.history[0].assistant,"Kuah gurih, bisa pesan via chat");
+ assert.equal(ctx.message,"Buatkan tiga ide promosi WhatsApp tanpa diskon atau bonus");
+ s.clear();
+ assert.equal(JSON.parse(s.prompt("Buat promosi").split(marker)[1]).history.length,0);
+});
